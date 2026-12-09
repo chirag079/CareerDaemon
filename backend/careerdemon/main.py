@@ -28,7 +28,6 @@ from careerdemon.schemas.candidates import (
     CandidateSkillInput,
     CandidateSkillRead,
 )
-from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.schemas.jobs import (
     GreenhouseSyncRequest,
     JobIngestRequest,
@@ -37,6 +36,7 @@ from careerdemon.schemas.jobs import (
     JobSyncResult,
     LeverSyncRequest,
 )
+from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
