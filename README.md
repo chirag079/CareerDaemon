@@ -13,26 +13,35 @@ A local-first AI job-hunting command centre. CareerDaemon discovers and verifies
 - No CAPTCHA bypass, unauthorized scraping, credential sharing, or evasion of site access controls.
 - API keys and personal documents never belong in Git.
 
-## Initial architecture
+## Architecture
 
-| Area | Initial choice |
+| Area | Choice |
 |---|---|
 | API | FastAPI |
-| Orchestration | LangGraph (introduced in workflow phase) |
+| Orchestration | LangGraph (introduced in the workflow phase) |
 | Local LLM | Ollama, Qwen3 8B |
 | Hosted reasoning | Groq GPT-OSS-120B |
-| Critical review | OpenAI API, selectively and behind budget guard |
+| Critical review | OpenAI API, GPT-6 Luna, behind a monthly budget guard |
 | Embeddings | Ollama Nomic Embed Text |
-| Database | PostgreSQL + pgvector |
+| Database | PostgreSQL + pgvector (application data); SQLite (temporary model spend ledger) |
 | Browser assistance | Playwright, permitted workflows only |
-| Frontend | React + Vite (later phase) |
-| Scheduling | macOS launchd (later phase) |
+| Frontend | React + Vite |
+| Scheduling | macOS launchd |
 
-Provider model identifiers, availability, and pricing can change. Configure the exact model names supported by your account in `.env`; do not assume a ChatGPT subscription is an API entitlement.
+Model identifiers and provider pricing can change. The OpenAI input/output rates in .env.example are defaults for GPT-6 Luna and must be reviewed against the official pricing page before changing models. Do not assume a ChatGPT subscription includes API credits.
 
-## Repository status
+## Phase 1: model infrastructure
 
-This first commit establishes the safe project foundation and configuration contracts. The discovery connectors, persistent database, model adapters, orchestration graph, frontend, and scheduled runs will be implemented and tested incrementally.
+Implemented:
+- Async Ollama, Groq and OpenAI provider adapters.
+- Local-first task routing.
+- Bounded retry and fallback for transient provider failures.
+- Persistent SQLite reservations to guard the OpenAI monthly budget.
+- Token usage and estimated INR cost capture for OpenAI calls.
+- Local API endpoints for provider configuration, budget status and model requests.
+- Unit tests and GitHub Actions checks.
+
+The OpenAI budget guard reserves a conservative worst-case request cost before sending the request. The usage ledger is stored at data/model_usage.sqlite3 by default and is ignored by Git. It will be migrated into the PostgreSQL database when the database phase is implemented.
 
 ## Local setup (macOS)
 
@@ -41,10 +50,10 @@ This first commit establishes the safe project foundation and configuration cont
 - Python 3.12
 - Git
 - Ollama
-- PostgreSQL 16+ (local Homebrew install or Docker)
-- Node.js LTS (when the frontend is introduced)
+- PostgreSQL 16+ (introduced in a later phase)
+- Node.js LTS (introduced with the frontend)
 
-### 2. Create the environment
+### 2. Clone and install
 
 ```bash
 git clone https://github.com/chirag079/CareerDaemon.git
@@ -52,11 +61,10 @@ cd CareerDaemon
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
+pip install -e ".[dev]"
 ```
 
-Install the backend dependencies after the backend package manifest is added in the next implementation step.
-
-### 3. Configure local models
+### 3. Download local models
 
 ```bash
 ollama pull qwen3:8b
@@ -64,15 +72,47 @@ ollama pull nomic-embed-text
 ollama serve
 ```
 
-The 8B model is the starting point for a 16 GB unified-memory Mac. Avoid loading multiple large models concurrently.
+Qwen3 8B is the initial model for a 16 GB unified-memory Mac. Avoid loading multiple large models concurrently.
 
-### 4. Configure secrets
+### 4. Configure credentials
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` locally. Keep real API keys out of commits, screenshots, logs, and issue descriptions.
+Edit .env locally. Add GROQ_API_KEY and OPENAI_API_KEY only if you want those hosted providers enabled. Never commit .env.
+
+The app defaults to Asia/Kolkata so the planned 08:00 and 18:00 searches use India Standard Time. Change APP_TIMEZONE if you prefer another local timezone.
+
+### 5. Run checks and start the API
+
+```bash
+pytest -q
+ruff check backend
+uvicorn careerdemon.main:app --reload
+```
+
+The API binds to 127.0.0.1 by default. Keep it on localhost until authentication is implemented.
+
+### 6. Verify the service
+
+- GET http://127.0.0.1:8000/health
+- GET http://127.0.0.1:8000/api/v1/system/providers
+- GET http://127.0.0.1:8000/api/v1/system/openai-budget
+- POST http://127.0.0.1:8000/api/v1/models/generate
+
+Example request body:
+
+```json
+{
+  "task": "job_extraction",
+  "system_prompt": "Extract facts. Return concise JSON.",
+  "user_prompt": "A sample job description goes here.",
+  "max_output_tokens": 500
+}
+```
+
+The generation endpoint is for local development and has no authentication yet. Do not expose it to a public network.
 
 ## Target job preferences
 
