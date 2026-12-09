@@ -249,3 +249,115 @@ def test_resume_approval_rejects_draft_for_another_job(db_session):
             assert response.status_code == 422
     finally:
         app.dependency_overrides.pop(get_db, None)
+
+
+
+def _cover_letter_payload(candidate_id: str, job_id: str) -> dict:
+    evidence = "Built Python APIs for student projects."
+    return {
+        "candidate_id": candidate_id,
+        "job_id": job_id,
+        "job_title": "Applied AI Engineer",
+        "company_name": "Application Labs",
+        "subject": "Application for Applied AI Engineer",
+        "greeting": "Dear Hiring Team,",
+        "paragraphs": [
+            {
+                "text": "I have built Python APIs for student projects and am interested in applying that experience to this role.",
+                "source_evidence": [evidence],
+            },
+            {
+                "text": "I would welcome the opportunity to discuss how my project experience aligns with your engineering needs.",
+                "source_evidence": [evidence],
+            },
+        ],
+        "closing": "Thank you for your consideration.",
+        "provider": "test",
+        "model": "test-model",
+        "requires_human_approval": True,
+    }
+
+
+def test_approved_cover_letter_is_saved_to_application(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            saved = client.post(
+                "/api/v1/applications",
+                json={"candidate_id": candidate_id, "job_id": job_id},
+            )
+            application_id = saved.json()["id"]
+
+            approved = client.post(
+                f"/api/v1/candidates/{candidate_id}/applications/{application_id}/cover-letter/approve",
+                json={
+                    "approved": True,
+                    "draft": _cover_letter_payload(candidate_id, job_id),
+                },
+            )
+            assert approved.status_code == 200
+            letter = approved.json()["cover_letter_text"]
+            assert "Application for Applied AI Engineer" in letter
+            assert "Built Python APIs for student projects." in letter
+            assert approved.json()["status"] == "saved"
+
+            listed = client.get(f"/api/v1/candidates/{candidate_id}/applications")
+            assert listed.status_code == 200
+            assert listed.json()[0]["cover_letter_text"] == letter
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_cover_letter_approval_rejects_unverified_evidence(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            saved = client.post(
+                "/api/v1/applications",
+                json={"candidate_id": candidate_id, "job_id": job_id},
+            )
+            application_id = saved.json()["id"]
+            payload = _cover_letter_payload(candidate_id, job_id)
+            payload["paragraphs"][0]["source_evidence"] = ["Led a team of 20 engineers."]
+
+            response = client.post(
+                f"/api/v1/candidates/{candidate_id}/applications/{application_id}/cover-letter/approve",
+                json={"approved": True, "draft": payload},
+            )
+            assert response.status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_cover_letter_approval_requires_explicit_true_confirmation(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            saved = client.post(
+                "/api/v1/applications",
+                json={"candidate_id": candidate_id, "job_id": job_id},
+            )
+            application_id = saved.json()["id"]
+
+            response = client.post(
+                f"/api/v1/candidates/{candidate_id}/applications/{application_id}/cover-letter/approve",
+                json={
+                    "approved": False,
+                    "draft": _cover_letter_payload(candidate_id, job_id),
+                },
+            )
+            assert response.status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_db, None)
