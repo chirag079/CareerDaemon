@@ -248,7 +248,9 @@ def ingest_job(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except IntegrityError as exc:
         session.rollback()
-        raise HTTPException(status_code=409, detail="Job conflicts with an existing record.") from exc
+        raise HTTPException(
+            status_code=409, detail="Job conflicts with an existing record."
+        ) from exc
 
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
     return JobIngestResult(created=created, job=_job_response(job))
