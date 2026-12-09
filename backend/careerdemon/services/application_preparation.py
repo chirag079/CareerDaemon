@@ -102,6 +102,8 @@ async def generate_application_answer(
         draft = ApplicationAnswerDraft.model_validate(
             {
                 **payload,
+                "candidate_id": candidate.id,
+                "job_id": job.id,
                 "question": request.question,
                 "provider": response.provider,
                 "model": response.model,
@@ -151,6 +153,8 @@ async def generate_recruiter_message(
         draft = RecruiterMessageDraft.model_validate(
             {
                 **payload,
+                "candidate_id": candidate.id,
+                "job_id": job.id,
                 "channel": request.channel,
                 "provider": response.provider,
                 "model": response.model,
