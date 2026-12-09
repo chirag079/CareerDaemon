@@ -637,7 +637,7 @@ def approve_application_resume(
     if education:
         sections.extend(["EDUCATION", *education])
 
-    application.tailored_resume_text = "\\n".join(
+    application.tailored_resume_text = "\n".join(
         section for section in sections if section
     )
     session.commit()
