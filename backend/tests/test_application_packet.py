@@ -153,6 +153,11 @@ def test_packet_workflow_skips_generation_for_unmatched_job(db_session, monkeypa
             candidate_id, job_id = _create_candidate_and_job(
                 client, target_role="Data Analyst"
             )
+            updated = client.patch(
+                f"/api/v1/candidates/{candidate_id}",
+                json={"preferred_countries": [], "preferred_work_modes": []},
+            )
+            assert updated.status_code == 200
             response = client.post(
                 f"/api/v1/candidates/{candidate_id}/jobs/{job_id}/application-packet"
             )
