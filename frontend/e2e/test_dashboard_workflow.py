@@ -156,12 +156,14 @@ def test_discover_save_track_and_review_application_history() -> None:
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
             page = browser.new_page()
+            page.set_default_timeout(10_000)
+            page.set_default_navigation_timeout(15_000)
             page.add_init_script(
                 f"localStorage.setItem('careerdemon.candidateId', '{CANDIDATE_ID}')"
             )
             page.route("**/health", api_stub)
             page.route("**/api/**", api_stub)
-            page.goto(BASE_URL, wait_until="networkidle")
+            page.goto(BASE_URL, wait_until="domcontentloaded")
 
             assert page.get_by_role("heading", name="Good to see you, Test").is_visible()
 
