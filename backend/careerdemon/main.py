@@ -131,7 +131,7 @@ def create_candidate(
 )
 def read_candidate(
     candidate_id: UUID,
-    session: Session = Depends(get_db),
+    session: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfileRead:
     """Retrieve a candidate profile, including its normalized skills."""
     candidate = get_candidate_with_skills(session, candidate_id)
