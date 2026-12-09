@@ -6,7 +6,6 @@ from typing import Annotated, Any
 from uuid import UUID
 
 import httpx
-
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
