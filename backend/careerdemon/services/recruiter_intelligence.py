@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from careerdemon.database.models import JobPosting, RecruiterContact
 
 EMAIL_PATTERN = re.compile(
-    r"(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9.-])",
+    r"(?<![A-Z0-9._%+-])[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}(?![A-Z0-9-])",
     re.IGNORECASE,
 )
 LABELED_NAME_PATTERN = re.compile(
