@@ -43,6 +43,44 @@ Implemented:
 
 The OpenAI budget guard reserves a conservative worst-case request cost before sending the request. The usage ledger is stored at data/model_usage.sqlite3 by default and is ignored by Git. It will be migrated into the PostgreSQL database when the database phase is implemented.
 
+## Phase 2: PostgreSQL database infrastructure
+
+Implemented:
+- SQLAlchemy 2.0 declarative models and timezone-aware timestamp mixin.
+- PostgreSQL engine with connection health checks, pre-ping and configurable pool sizing.
+- Request-scoped SQLAlchemy sessions for FastAPI.
+- SQLite test-engine support with foreign-key enforcement enabled.
+- Alembic environment and an explicit initial schema migration.
+- Relational entities for candidate profiles, skills, companies, job sources, job postings and applications.
+- Database constraints for canonical job URL deduplication and one application per candidate/job pair.
+- Tests for schema registration, relationships, uniqueness constraints and session behavior.
+
+The first migration is named `0001_initial_schema`. Run `alembic upgrade head` only after PostgreSQL is installed, the database and role have been created, and `.env` contains a valid `DATABASE_URL`.
+
+### Database setup (local PostgreSQL)
+
+Create a local role and database (run from a PostgreSQL superuser account):
+
+```sql
+CREATE ROLE careerdemon WITH LOGIN PASSWORD 'replace_with_a_local_password';
+CREATE DATABASE careerdemon OWNER careerdemon;
+```
+
+Then set the connection string in your local `.env`:
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://careerdemon:replace_with_a_local_password@localhost:5432/careerdemon
+```
+
+Apply and inspect migrations:
+
+```bash
+alembic upgrade head
+alembic current
+```
+
+For isolated database tests, the test suite uses in-memory SQLite. It does not connect to or modify your development PostgreSQL database.
+
 ## Local setup (macOS)
 
 ### 1. Prerequisites
