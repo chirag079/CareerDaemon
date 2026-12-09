@@ -25,11 +25,18 @@ class ModelRouter:
         groq_configured: bool,
         openai_configured: bool,
     ) -> RoutingDecision:
-        if task in self.OPENAI_TASKS and openai_configured:
-            fallback = "groq" if groq_configured else "ollama"
-            return RoutingDecision(
-                "openai", fallback, "Critical review uses the budget-controlled OpenAI tier."
-            )
+        if task in self.OPENAI_TASKS:
+            if openai_configured:
+                fallback = "groq" if groq_configured else "ollama"
+                return RoutingDecision(
+                    "openai", fallback,
+                    "Critical review uses the budget-controlled OpenAI tier."
+                )
+            if groq_configured:
+                return RoutingDecision(
+                    "groq", "ollama",
+                    "OpenAI is not configured; use Groq for critical review."
+                )
 
         if task in self.GROQ_TASKS and groq_configured:
             return RoutingDecision(
@@ -41,6 +48,9 @@ class ModelRouter:
                 "groq", "ollama", "Resume rewriting uses stronger reasoning when configured."
             )
 
+        fallback = "groq" if groq_configured else None
         return RoutingDecision(
-            "ollama", None, "Local-first default; hosted inference is not needed."
+            "ollama",
+            fallback,
+            "Local-first default; Groq is used only if local inference is unavailable.",
         )
