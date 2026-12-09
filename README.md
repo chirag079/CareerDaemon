@@ -271,3 +271,17 @@ This frontend is intended for local development only. The current API does not a
 - The API rejects browser write requests carrying an Origin outside `CORS_ALLOWED_ORIGINS`; requests without an Origin remain available for local CLI workflows.
 - The server configuration rejects non-loopback bind addresses. Do not expose CareerDaemon publicly; origin checks do not replace authentication.
 - If the frontend is served from another local development origin, add that exact origin to `CORS_ALLOWED_ORIGINS` in `.env` (comma-separated).
+
+
+## Dashboard browser regression test
+
+Phase 15 adds a Playwright Chromium smoke test for the core dashboard journey. It starts the Vite development server, intercepts API calls with deterministic in-memory fixtures, then verifies discovery, saving a job, opening the application workspace, and refreshing the status timeline after a status change.
+
+Install the browser once and run the test from the repository root:
+
+```bash
+python -m playwright install chromium
+pytest -q frontend/e2e
+```
+
+The test uses a local mock API and does not contact external job boards, model providers, or submit/send application materials. GitHub Actions runs this browser test and the production frontend build on relevant frontend changes.
