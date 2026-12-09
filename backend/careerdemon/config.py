@@ -35,7 +35,10 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     openai_model: str = "gpt-6-luna"
 
-    database_url: str | None = None
+    database_url: str = "postgresql+psycopg://careerdemon:change_me@localhost:5432/careerdemon"
+    database_echo: bool = False
+    database_pool_size: int = Field(default=5, ge=1, le=20)
+    database_max_overflow: int = Field(default=10, ge=0, le=50)
 
     openai_monthly_budget_inr: float = Field(default=1000, ge=0)
     openai_warning_budget_inr: float = Field(default=700, ge=0)
