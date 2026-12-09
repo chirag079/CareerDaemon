@@ -79,7 +79,12 @@ def _decode_response(content: str) -> dict:
     return result
 
 
-def _validate_draft(draft: ResumeTailoringDraft, facts: list[str]) -> None:
+def _numbers(value: str) -> set[str]:
+    """Extract numeric claims while avoiding digits embedded in identifiers."""
+    return set(re.findall(r"(?<![A-Za-z])\d+(?:[,.]\d+)?%?", value))
+
+
+def _validate_draft(draft: ResumeTailoringDraft, facts: list[str], candidate=None) -> None:
     normalized_facts = [" ".join(fact.split()).casefold() for fact in facts]
     for bullet in [*draft.experience_bullets, *draft.project_bullets]:
         evidence = " ".join(bullet.source_evidence.split()).casefold()
@@ -87,14 +92,35 @@ def _validate_draft(draft: ResumeTailoringDraft, facts: list[str]) -> None:
             raise ResumeTailoringError(
                 "A tailored bullet contains source evidence not found in the approved profile."
             )
-        source_numbers = set(re.findall(r"(?<![A-Za-z])\d+(?:[,.]\d+)?%?", evidence))
-        bullet_numbers = set(
-            re.findall(r"(?<![A-Za-z])\d+(?:[,.]\d+)?%?", bullet.text)
-        )
-        if not bullet_numbers.issubset(source_numbers):
+        if not _numbers(bullet.text).issubset(_numbers(evidence)):
             raise ResumeTailoringError(
                 "A tailored bullet introduced a numeric claim absent from its evidence."
             )
+
+    # Headline and summary are also factual resume content, not free-form model prose.
+    non_bullet_text = " ".join([draft.headline or "", draft.summary, *draft.skills_to_highlight])
+    source_numbers = set().union(*(_numbers(fact) for fact in facts)) if facts else set()
+    if not _numbers(non_bullet_text).issubset(source_numbers):
+        raise ResumeTailoringError(
+            "The headline, summary, or skills introduced a numeric claim absent from the profile."
+        )
+
+    # Skill highlighting must select skills explicitly present in the candidate's skill list.
+    if candidate is not None:
+        approved_skills = {
+            skill.skill.name.strip().casefold()
+            for skill in candidate.skills
+            if skill.skill and skill.skill.name
+        }
+        unsupported = [
+            skill for skill in draft.skills_to_highlight
+            if skill.strip().casefold() not in approved_skills
+        ]
+        if unsupported:
+            raise ResumeTailoringError(
+                "The tailored resume highlighted skills not present in the approved skill list."
+            )
+
     rendered_text = " ".join(
         [
             draft.headline or "",
@@ -112,7 +138,7 @@ def _validate_draft(draft: ResumeTailoringDraft, facts: list[str]) -> None:
 
 def validate_resume_draft(candidate, draft: ResumeTailoringDraft) -> None:
     """Revalidate a submitted draft against the candidate's current approved facts."""
-    _validate_draft(draft, _source_facts(candidate))
+    _validate_draft(draft, _source_facts(candidate), candidate)
 
 
 async def tailor_resume(model_service: ModelService, candidate, job) -> ResumeTailoringDraft:
@@ -153,5 +179,5 @@ async def tailor_resume(model_service: ModelService, candidate, job) -> ResumeTa
         raise ResumeTailoringError(
             "The model response did not match the tailoring schema."
         ) from exc
-    _validate_draft(draft, facts)
+    _validate_draft(draft, facts, candidate)
     return draft

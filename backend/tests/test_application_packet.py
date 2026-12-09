@@ -8,7 +8,11 @@ from careerdemon.schemas.cover_letter import CoverLetterDraft, CoverLetterParagr
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft, TailoredResumeBullet
 
 
-def _create_candidate_and_job(client: TestClient, target_role: str = "Applied AI Engineer"):
+def _create_candidate_and_job(
+    client: TestClient,
+    target_role: str = "Applied AI Engineer",
+    with_skills: bool = True,
+):
     candidate = client.post(
         "/api/v1/candidates",
         json={
@@ -22,6 +26,12 @@ def _create_candidate_and_job(client: TestClient, target_role: str = "Applied AI
     )
     assert candidate.status_code == 201
     candidate_id = candidate.json()["id"]
+    if with_skills:
+        skills = client.put(
+            f"/api/v1/candidates/{candidate_id}/skills",
+            json=[{"name": "Python"}],
+        )
+        assert skills.status_code == 200
     job = client.post(
         "/api/v1/jobs/ingest",
         json={
@@ -151,7 +161,7 @@ def test_packet_workflow_skips_generation_for_unmatched_job(db_session, monkeypa
     try:
         with TestClient(app) as client:
             candidate_id, job_id = _create_candidate_and_job(
-                client, target_role="Data Analyst"
+                client, target_role="Data Analyst", with_skills=False
             )
             updated = client.patch(
                 f"/api/v1/candidates/{candidate_id}",

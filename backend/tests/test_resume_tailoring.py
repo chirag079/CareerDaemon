@@ -129,3 +129,28 @@ async def test_tailoring_requires_job_description():
 
     with pytest.raises(ResumeTailoringError, match="no description"):
         await tailor_resume(FakeModelService("{}"), _candidate(), job)
+
+
+
+@pytest.mark.asyncio
+async def test_tailoring_rejects_numeric_claim_in_summary():
+    payload = json.loads(
+        _response("Processed 600k+ product records.", "Processed 600k+ product records.")
+    )
+    payload["summary"] = "Processed 1.2 million records with Python."
+    service = FakeModelService(json.dumps(payload))
+
+    with pytest.raises(ResumeTailoringError, match="headline, summary, or skills"):
+        await tailor_resume(service, _candidate(), _job())
+
+
+@pytest.mark.asyncio
+async def test_tailoring_rejects_skill_not_in_approved_skill_list():
+    payload = json.loads(
+        _response("Processed 600k+ product records.", "Processed 600k+ product records.")
+    )
+    payload["skills_to_highlight"] = ["Python", "Kubernetes"]
+    service = FakeModelService(json.dumps(payload))
+
+    with pytest.raises(ResumeTailoringError, match="skills not present"):
+        await tailor_resume(service, _candidate(), _job())
