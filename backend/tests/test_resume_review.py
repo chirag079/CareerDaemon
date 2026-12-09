@@ -1,5 +1,7 @@
 """Tests for the explicit resume review and apply workflow."""
 
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 
 from careerdemon.database.session import get_db
@@ -72,8 +74,6 @@ def test_apply_resume_review_requires_at_least_one_approved_field(db_session):
 
 
 def test_apply_resume_review_rejects_unknown_candidate(db_session):
-    from uuid import uuid4
-
     def override_get_db():
         yield db_session
 
