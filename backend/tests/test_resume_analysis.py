@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from fastapi.testclient import TestClient
 
 from careerdemon.database.session import get_db
 from careerdemon.main import app
@@ -71,7 +72,7 @@ async def test_analyze_resume_returns_validated_data_and_model_provenance():
 
 def test_decode_json_accepts_markdown_fences():
     fence = chr(96) * 3
-    decoded = _decode_json(fence + "json\n{\"skills\": []}\n" + fence)
+    decoded = _decode_json(fence + "json\\n{\\"skills\\": []}\\n" + fence)
 
     assert decoded == {"skills": []}
 
@@ -95,8 +96,6 @@ async def test_analyze_resume_rejects_schema_invalid_json():
 def test_resume_analysis_endpoint_returns_draft_without_mutating_profile(
     db_session, monkeypatch
 ):
-    from fastapi.testclient import TestClient
-
     def override_get_db():
         yield db_session
 
@@ -135,7 +134,6 @@ def test_resume_analysis_endpoint_returns_draft_without_mutating_profile(
 
 
 def test_resume_analysis_requires_uploaded_resume(db_session):
-    from fastapi.testclient import TestClient
     def override_get_db():
         yield db_session
 
