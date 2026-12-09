@@ -59,7 +59,7 @@ class JobSource(ABC):
             await self.client.aclose()
 
     @abstractmethod
-    async def fetch_jobs(self, board_id: str, *, limit: int = 100) -> list[JobPosting]:
+    async def fetch_jobs(\n        self, board_id: str, *, limit: int = 100, company_name: str | None = None\n    ) -> list[JobPosting]:
         """Fetch a bounded list of publicly available job postings."""
 
     @staticmethod
