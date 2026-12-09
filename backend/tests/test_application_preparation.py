@@ -1,8 +1,6 @@
 """Tests for evidence-grounded application answers and recruiter outreach."""
 
 import json
-from types import SimpleNamespace
-
 import pytest
 
 
@@ -16,33 +14,46 @@ class FakeModelService:
 
     async def generate(self, request):
         self.request = request
-        return SimpleNamespace(
-            content=json.dumps(self.payload),
-            provider="test-provider",
-            model="test-model",
-        )
+        return type(
+            "FakeResponse",
+            (),
+            {
+                "content": json.dumps(self.payload),
+                "provider": "test-provider",
+                "model": "test-model",
+            },
+        )()
 
 
 @pytest.fixture
 def candidate():
-    return SimpleNamespace(
-        headline=None,
-        profile_summary=FACT,
-        skills=[],
-        experience=[],
-        education=[],
-        projects=[],
-        master_resume_text=None,
-    )
+    return type(
+        "Candidate",
+        (),
+        {
+            "headline": None,
+            "profile_summary": FACT,
+            "skills": [],
+            "experience": [],
+            "education": [],
+            "projects": [],
+            "master_resume_text": None,
+        },
+    )()
 
 
 @pytest.fixture
 def job():
-    return SimpleNamespace(
-        title="Applied AI Engineer",
-        description_text="Build Python services and APIs.",
-        company=SimpleNamespace(name="Example Labs"),
-    )
+    company = type("Company", (), {"name": "Example Labs"})()
+    return type(
+        "Job",
+        (),
+        {
+            "title": "Applied AI Engineer",
+            "description_text": "Build Python services and APIs.",
+            "company": company,
+        },
+    )()
 
 
 @pytest.mark.asyncio
