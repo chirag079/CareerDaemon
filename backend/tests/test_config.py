@@ -32,3 +32,14 @@ def test_warning_budget_cannot_exceed_monthly_budget():
     except ValueError:
         return
     raise AssertionError("Invalid budget thresholds should fail validation")
+
+
+def test_groq_reasoning_effort_only_accepts_supported_values():
+    settings = Settings(_env_file=None, groq_reasoning_effort="high")
+    assert settings.groq_reasoning_effort == "high"
+
+    try:
+        Settings(_env_file=None, groq_reasoning_effort="xhigh")
+    except ValueError:
+        return
+    raise AssertionError("Unsupported GPT-OSS reasoning effort should fail validation")
