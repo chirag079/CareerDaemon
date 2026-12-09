@@ -29,8 +29,9 @@ def test_multi_source_sync_continues_after_one_provider_fails(db_session, monkey
     def lever(**kwargs):
         raise httpx.ConnectError("unavailable")
 
-    monkeypatch.setattr("careerdemon.api.discovery.fetch_greenhouse_jobs", greenhouse)
-    monkeypatch.setattr("careerdemon.api.discovery.fetch_lever_jobs", lever)
+    from careerdemon.api.discovery import FETCHERS
+    monkeypatch.setitem(FETCHERS, "greenhouse", greenhouse)
+    monkeypatch.setitem(FETCHERS, "lever", lever)
     client = _client(db_session)
     try:
         response = client.post("/api/v1/jobs/discover/sync", json={"sources": [
