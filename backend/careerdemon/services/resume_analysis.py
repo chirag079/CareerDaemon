@@ -72,6 +72,12 @@ def _validate_evidence(analysis: ResumeAnalysis, resume_text: str) -> None:
                 raise ResumeAnalysisError(
                     f"Resume evidence validation failed for {section_name} item {index}."
                 )
+            # A skill must be named in its own evidence; otherwise a valid excerpt
+            # from an unrelated section (e.g. education) could "support" any skill.
+            if section_name == "skills" and item.name.casefold() not in evidence.casefold():
+                raise ResumeAnalysisError(
+                    f"Resume evidence validation failed for {section_name} item {index}."
+                )
 
 
 async def analyze_resume(
