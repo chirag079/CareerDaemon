@@ -28,11 +28,14 @@ def test_initial_alembic_migration_creates_expected_schema(tmp_path, monkeypatch
                 "job_postings",
                 "job_skills",
                 "applications",
+                "application_materials",
             }.issubset(table_names)
             candidate_columns = {
                 column["name"] for column in inspect(engine).get_columns("candidate_profiles")
             }
             assert {"experience", "education", "projects"}.issubset(candidate_columns)
+            job_columns = {column["name"] for column in inspect(engine).get_columns("job_postings")}
+            assert {"verification_status", "verification_http_status", "verification_note", "verification_checked_at"}.issubset(job_columns)
         finally:
             engine.dispose()
     finally:
