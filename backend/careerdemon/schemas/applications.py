@@ -6,9 +6,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, HttpUrl
 
+from careerdemon.schemas.cover_letter import CoverLetterDraft
 from careerdemon.schemas.jobs import JobPostingRead
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
-from careerdemon.schemas.cover_letter import CoverLetterDraft
 
 ApplicationStatus = Literal[
     "saved",
