@@ -31,6 +31,7 @@ def test_initial_alembic_migration_creates_expected_schema(tmp_path, monkeypatch
                 "application_materials",
                 "discovery_sources",
                 "recruiter_contacts",
+                "application_status_events",
             }.issubset(table_names)
             candidate_columns = {
                 column["name"] for column in inspect(engine).get_columns("candidate_profiles")
