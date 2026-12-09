@@ -322,7 +322,7 @@ def apply_resume_review(
             )
             for entry in candidate.skills
         }
-        for item in approved["skills"]:
+        for item in payload.skills or []:
             key = item.name.casefold()
             previous = existing.get(key)
             existing[key] = CandidateSkillInput(
@@ -330,7 +330,11 @@ def apply_resume_review(
                 proficiency_level=item.proficiency_level
                 if item.proficiency_level is not None
                 else (previous.proficiency_level if previous else None),
-                years_experience=previous.years_experience if previous else None,
+                years_experience=(
+                    item.years_experience
+                    if item.years_experience is not None
+                    else (previous.years_experience if previous else None)
+                ),
             )
 
         try:
