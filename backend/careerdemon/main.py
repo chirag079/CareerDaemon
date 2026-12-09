@@ -8,13 +8,19 @@ from uuid import UUID
 import httpx
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
 from fastapi.responses import Response as FileResponse
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from careerdemon import __version__
 from careerdemon.config import Settings, get_settings
 from careerdemon.database.health import check_database_connection
-from careerdemon.database.models import Application, CandidateProfile, JobPosting
+from careerdemon.database.models import (
+    Application,
+    ApplicationMaterial,
+    CandidateProfile,
+    JobPosting,
+)
 from careerdemon.database.session import get_db
 from careerdemon.models.budget import BudgetLedger
 from careerdemon.models.contracts import ModelRequest, ModelResponse
@@ -25,8 +31,11 @@ from careerdemon.repositories.candidates import CandidateRepository
 from careerdemon.repositories.jobs import JobPostingRepository
 from careerdemon.schemas.application_packet import ApplicationPacketRead
 from careerdemon.schemas.application_preparation import (
+    ApplicationAnswerApprovalRequest,
     ApplicationAnswerDraft,
     ApplicationAnswerRequest,
+    ApplicationMaterialRead,
+    RecruiterMessageApprovalRequest,
     RecruiterMessageDraft,
     RecruiterMessageRequest,
 )
@@ -61,6 +70,7 @@ from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
 from careerdemon.services.application_packet import prepare_application_packet
 from careerdemon.services.application_preparation import (
     ApplicationPreparationError,
+    _validate_evidence,
     generate_application_answer,
     generate_recruiter_message,
 )
@@ -417,6 +427,106 @@ async def draft_recruiter_message(
             status_code=503,
             detail="Recruiter message generation provider is unavailable.",
         ) from exc
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}/application-answer/approve",
+    response_model=ApplicationMaterialRead,
+    tags=["applications"],
+)
+def approve_application_answer(
+    candidate_id: UUID,
+    application_id: UUID,
+    payload: ApplicationAnswerApprovalRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationMaterialRead:
+    """Persist an answer after explicit approval and current-profile evidence validation."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    try:
+        _validate_evidence(candidate, payload.draft.source_evidence)
+    except ApplicationPreparationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    material = ApplicationMaterial(
+        application_id=application_id,
+        material_type="application_answer",
+        content=payload.draft.model_dump(mode="json"),
+    )
+    session.add(material)
+    session.commit()
+    session.refresh(material)
+    return ApplicationMaterialRead(
+        id=str(material.id), material_type="application_answer",
+        content=material.content, approved_at=material.approved_at.isoformat(),
+    )
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}/recruiter-message/approve",
+    response_model=ApplicationMaterialRead,
+    tags=["applications"],
+)
+def approve_recruiter_message(
+    candidate_id: UUID,
+    application_id: UUID,
+    payload: RecruiterMessageApprovalRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationMaterialRead:
+    """Persist outreach copy after explicit approval; never send it."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    try:
+        _validate_evidence(candidate, payload.draft.source_evidence)
+    except ApplicationPreparationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    material = ApplicationMaterial(
+        application_id=application_id,
+        material_type="recruiter_message",
+        content=payload.draft.model_dump(mode="json"),
+    )
+    session.add(material)
+    session.commit()
+    session.refresh(material)
+    return ApplicationMaterialRead(
+        id=str(material.id), material_type="recruiter_message",
+        content=material.content, approved_at=material.approved_at.isoformat(),
+    )
+
+
+@app.get(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}/materials",
+    response_model=list[ApplicationMaterialRead],
+    tags=["applications"],
+)
+def list_approved_application_materials(
+    candidate_id: UUID,
+    application_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+) -> list[ApplicationMaterialRead]:
+    """List approved answers and outreach drafts for review or copying."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    materials = session.scalars(
+        select(ApplicationMaterial)
+        .where(ApplicationMaterial.application_id == application_id)
+        .order_by(ApplicationMaterial.created_at.desc())
+    ).all()
+    return [
+        ApplicationMaterialRead(
+            id=str(item.id), material_type=item.material_type,
+            content=item.content, approved_at=item.approved_at.isoformat(),
+        )
+        for item in materials
+    ]
 
 
 @app.post(
