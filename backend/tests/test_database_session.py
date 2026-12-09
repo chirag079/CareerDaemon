@@ -1,7 +1,5 @@
 import pytest
-
 from careerdemon.database.session import create_database_engine, get_session_factory
-
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
