@@ -3,7 +3,6 @@
 from io import BytesIO
 
 import pytest
-
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.services.resumes import (
