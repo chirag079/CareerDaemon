@@ -27,8 +27,10 @@ from careerdemon.schemas.applications import (
     ApplicationCreate,
     ApplicationRead,
     ApplicationUpdate,
+    CoverLetterApprovalRequest,
     ResumeApprovalRequest,
 )
+from careerdemon.schemas.cover_letter import CoverLetterDraft
 from careerdemon.schemas.candidates import (
     CandidateProfileCreate,
     CandidateProfileRead,
@@ -49,6 +51,11 @@ from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
+from careerdemon.services.cover_letter import (
+    CoverLetterError,
+    generate_cover_letter,
+    render_cover_letter_text,
+)
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
@@ -337,6 +344,36 @@ async def tailor_candidate_resume(
 
 
 @app.post(
+    "/api/v1/candidates/{candidate_id}/jobs/{job_id}/cover-letter",
+    response_model=CoverLetterDraft,
+    tags=["applications"],
+)
+async def draft_candidate_cover_letter(
+    candidate_id: UUID,
+    job_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+) -> CoverLetterDraft:
+    """Generate a job-specific cover letter draft without saving or submitting it."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    job = session.get(JobPosting, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    model_service, _, _ = get_model_runtime()
+    try:
+        return await generate_cover_letter(model_service, candidate, job)
+    except CoverLetterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Cover letter generation provider is unavailable.",
+        ) from exc
+
+
+@app.post(
     "/api/v1/candidates/{candidate_id}/jobs/{job_id}/resume-pdf",
     tags=["resumes"],
 )
@@ -475,6 +512,7 @@ def _application_response(application: Application) -> ApplicationRead:
         application_url=application.application_url,
         notes=application.notes,
         tailored_resume_text=application.tailored_resume_text,
+        cover_letter_text=application.cover_letter_text,
         applied_at=application.applied_at,
         created_at=application.created_at,
         updated_at=application.updated_at,
@@ -640,6 +678,48 @@ def approve_application_resume(
     application.tailored_resume_text = "\n".join(
         section for section in sections if section
     )
+    session.commit()
+    saved = ApplicationRepository.get_by_id(session, application_id)
+    return _application_response(saved)
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}/cover-letter/approve",
+    response_model=ApplicationRead,
+    tags=["applications"],
+)
+def approve_application_cover_letter(
+    candidate_id: UUID,
+    application_id: UUID,
+    payload: CoverLetterApprovalRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationRead:
+    """Save a cover letter only after explicit approval and evidence revalidation."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+
+    draft = payload.draft
+    if draft.candidate_id != candidate_id or draft.job_id != application.job_posting_id:
+        raise HTTPException(
+            status_code=422,
+            detail="The cover letter draft does not belong to this candidate and application job.",
+        )
+    if not draft.requires_human_approval:
+        raise HTTPException(
+            status_code=422,
+            detail="The draft must retain its human-approval requirement.",
+        )
+
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    try:
+        application.cover_letter_text = render_cover_letter_text(candidate, draft)
+    except CoverLetterError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     session.commit()
     saved = ApplicationRepository.get_by_id(session, application_id)
     return _application_response(saved)
