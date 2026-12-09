@@ -2,7 +2,7 @@
 
 from io import BytesIO
 
-from docx import Document
+import pytest
 
 from careerdemon.database.session import get_db
 from careerdemon.main import app
@@ -11,8 +11,8 @@ from careerdemon.services.resumes import (
     ResumeParsingError,
     extract_resume_text,
 )
+from docx import Document
 from fastapi.testclient import TestClient
-import pytest
 
 
 def _docx_bytes() -> bytes:
