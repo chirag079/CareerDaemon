@@ -1,5 +1,4 @@
 import pytest
-
 from careerdemon.models.contracts import ModelRequest, ModelResponse, TaskType
 from careerdemon.models.router import ModelRouter
 
