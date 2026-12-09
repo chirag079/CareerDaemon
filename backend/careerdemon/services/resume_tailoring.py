@@ -2,7 +2,6 @@
 
 import json
 import re
-from uuid import UUID
 
 from pydantic import ValidationError
 
@@ -146,6 +145,8 @@ async def tailor_resume(model_service: ModelService, candidate, job) -> ResumeTa
             }
         )
     except ValidationError as exc:
-        raise ResumeTailoringError("The model response did not match the tailoring schema.") from exc
+        raise ResumeTailoringError(
+            "The model response did not match the tailoring schema."
+        ) from exc
     _validate_draft(draft, facts)
     return draft
