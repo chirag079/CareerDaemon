@@ -28,6 +28,7 @@ from careerdemon.schemas.candidates import (
     CandidateSkillInput,
     CandidateSkillRead,
 )
+from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.schemas.jobs import (
     GreenhouseSyncRequest,
     JobIngestRequest,
@@ -39,6 +40,7 @@ from careerdemon.schemas.jobs import (
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
+from careerdemon.services.matching import get_candidate_job_matches
 
 settings = get_settings()
 
@@ -236,6 +238,37 @@ def replace_candidate_skill_list(
 
     saved = get_candidate_with_skills(session, candidate_id)
     return _candidate_response(saved)
+
+
+@app.get(
+    "/api/v1/candidates/{candidate_id}/matches",
+    response_model=JobMatchListRead,
+    tags=["matching"],
+)
+def match_candidate_jobs(
+    candidate_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+    limit: int = Query(default=20, ge=1, le=100),
+) -> JobMatchListRead:
+    """Rank active jobs against a candidate profile with explainable evidence."""
+    matches = get_candidate_job_matches(session, candidate_id, limit=limit)
+    if matches is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    return JobMatchListRead(
+        candidate_id=str(candidate_id),
+        scoring_method="role relevance 40%, skill overlap 40%, location/work-mode fit 20%",
+        matches=[
+            JobMatchRead(
+                job=_job_response(match.job),
+                match_score=match.score,
+                matched_roles=match.matched_roles,
+                matched_skills=match.matched_skills,
+                reasons=match.reasons,
+            )
+            for match in matches
+        ],
+    )
 
 
 @app.post(
