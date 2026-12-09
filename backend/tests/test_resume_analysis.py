@@ -2,7 +2,6 @@
 
 import json
 
-from fastapi.testclient import TestClient
 import pytest
 
 from careerdemon.database.session import get_db
@@ -13,6 +12,7 @@ from careerdemon.services.resume_analysis import (
     _decode_json,
     analyze_resume,
 )
+from fastapi.testclient import TestClient
 
 VALID_ANALYSIS = {
     "summary": "Entry-level software engineer with Python experience.",
