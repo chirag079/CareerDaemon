@@ -29,6 +29,8 @@ def test_initial_alembic_migration_creates_expected_schema(tmp_path, monkeypatch
                 "job_skills",
                 "applications",
             }.issubset(table_names)
+            candidate_columns = {column["name"] for column in inspect(engine).get_columns("candidate_profiles")}
+            assert {"experience", "education", "projects"}.issubset(candidate_columns)
         finally:
             engine.dispose()
     finally:
