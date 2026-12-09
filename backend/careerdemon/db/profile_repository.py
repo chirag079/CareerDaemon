@@ -1,6 +1,6 @@
 """Persistence for the user's explicitly approved candidate profile."""
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from careerdemon.db.models import CandidateProfileRecord
