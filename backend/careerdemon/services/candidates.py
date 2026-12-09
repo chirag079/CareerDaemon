@@ -22,8 +22,9 @@ def replace_candidate_skills(
     candidate: CandidateProfile,
     skills: list[CandidateSkillInput],
 ) -> CandidateProfile:
-    """Replace a candidate's skill list, reusing normalized shared skill rows."""
-    candidate.skills.clear()
+    """Synchronize a candidate's skills without delete/reinsert key collisions."""
+    existing_by_skill_id = {entry.skill_id: entry for entry in candidate.skills}
+    retained_skill_ids: set = set()
     seen_names: set[str] = set()
 
     for item in skills:
@@ -40,13 +41,21 @@ def replace_candidate_skills(
             session.add(skill)
             session.flush()
 
-        candidate.skills.append(
-            CandidateSkill(
+        association = existing_by_skill_id.get(skill.id)
+        if association is None:
+            association = CandidateSkill(
                 skill=skill,
                 proficiency_level=item.proficiency_level,
                 years_experience=item.years_experience,
             )
-        )
+            candidate.skills.append(association)
+        else:
+            association.proficiency_level = item.proficiency_level
+            association.years_experience = item.years_experience
+        retained_skill_ids.add(skill.id)
 
+    candidate.skills[:] = [
+        entry for entry in candidate.skills if entry.skill_id in retained_skill_ids
+    ]
     session.flush()
     return candidate
