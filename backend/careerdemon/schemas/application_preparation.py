@@ -1,6 +1,7 @@
 """Schemas for evidence-grounded application answers and recruiter outreach."""
 
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -23,6 +24,8 @@ class ApplicationAnswerRequest(BaseModel):
 class ApplicationAnswerDraft(BaseModel):
     """Reviewable answer; it is never submitted automatically."""
 
+    candidate_id: UUID
+    job_id: UUID
     question: str
     answer: str = Field(min_length=1, max_length=4000)
     source_evidence: list[str] = Field(min_length=1, max_length=10)
@@ -43,6 +46,8 @@ class RecruiterMessageRequest(BaseModel):
 class RecruiterMessageDraft(BaseModel):
     """Reviewable outreach copy with evidence for candidate-specific claims."""
 
+    candidate_id: UUID
+    job_id: UUID
     channel: Literal["email", "linkedin"]
     subject: str | None = Field(default=None, max_length=180)
     message: str = Field(min_length=1, max_length=3000)
@@ -50,3 +55,26 @@ class RecruiterMessageDraft(BaseModel):
     provider: str
     model: str
     requires_human_approval: Literal[True] = True
+
+
+class ApplicationAnswerApprovalRequest(BaseModel):
+    """Explicit approval for a generated application answer."""
+
+    approved: Literal[True]
+    draft: ApplicationAnswerDraft
+
+
+class RecruiterMessageApprovalRequest(BaseModel):
+    """Explicit approval for generated recruiter outreach."""
+
+    approved: Literal[True]
+    draft: RecruiterMessageDraft
+
+
+class ApplicationMaterialRead(BaseModel):
+    """Persisted human-approved application material."""
+
+    id: str
+    material_type: Literal["application_answer", "recruiter_message"]
+    content: dict
+    approved_at: str

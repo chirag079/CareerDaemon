@@ -194,3 +194,27 @@ class Application(TimestampMixin, Base):
 
     candidate: Mapped[CandidateProfile] = relationship(back_populates="applications")
     job: Mapped[JobPosting] = relationship(back_populates="applications")
+    materials: Mapped[list["ApplicationMaterial"]] = relationship(
+        back_populates="application", cascade="all, delete-orphan"
+    )
+
+
+class ApplicationMaterial(TimestampMixin, Base):
+    """A human-approved answer or recruiter message attached to an application."""
+
+    __tablename__ = "application_materials"
+    __table_args__ = (
+        Index("ix_application_materials_application_created", "application_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("applications.id", ondelete="CASCADE"), nullable=False
+    )
+    material_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    content: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    approved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    application: Mapped["Application"] = relationship(back_populates="materials")

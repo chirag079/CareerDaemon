@@ -1,6 +1,7 @@
 """Tests for evidence-grounded application answers and recruiter outreach."""
 
 import json
+from uuid import uuid4
 
 import pytest
 
@@ -31,6 +32,7 @@ def candidate():
         "Candidate",
         (),
         {
+            "id": uuid4(),
             "headline": None,
             "profile_summary": FACT,
             "skills": [],
@@ -49,6 +51,7 @@ def job():
         "Job",
         (),
         {
+            "id": uuid4(),
             "title": "Applied AI Engineer",
             "description_text": "Build Python services and APIs.",
             "company": company,
