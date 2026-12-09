@@ -136,3 +136,47 @@ class JobIngestResult(BaseModel):
 
     created: bool
     job: JobPostingRead
+
+
+class GreenhouseSyncRequest(BaseModel):
+    """Configuration for syncing one public Greenhouse job board."""
+
+    company_name: str = Field(min_length=1, max_length=240)
+    board_token: str = Field(min_length=1, max_length=160)
+    country: str | None = Field(default=None, max_length=120)
+    company_website_url: str | None = Field(default=None, max_length=2048)
+    careers_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("company_name", "board_token")
+    @classmethod
+    def normalize_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("value cannot be blank")
+        return value
+
+
+class LeverSyncRequest(BaseModel):
+    """Configuration for syncing one public Lever job site."""
+
+    company_name: str = Field(min_length=1, max_length=240)
+    site: str = Field(min_length=1, max_length=160)
+    country: str | None = Field(default=None, max_length=120)
+    company_website_url: str | None = Field(default=None, max_length=2048)
+    careers_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("company_name", "site")
+    @classmethod
+    def normalize_required_text(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("value cannot be blank")
+        return value
+
+
+class JobSyncResult(BaseModel):
+    """Counts returned after a successful provider sync."""
+
+    fetched: int
+    created: int
+    updated: int
