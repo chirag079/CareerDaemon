@@ -49,11 +49,13 @@ Implemented:
 - SQLAlchemy 2.0 declarative models and timezone-aware timestamp mixin.
 - PostgreSQL engine with connection health checks, pre-ping and configurable pool sizing.
 - Request-scoped SQLAlchemy sessions for FastAPI.
+- Candidate, job-posting and application repositories with transaction ownership left to the service layer.
+- Idempotent application creation backed by a database uniqueness constraint.
 - SQLite test-engine support with foreign-key enforcement enabled.
 - Alembic environment and an explicit initial schema migration.
 - Relational entities for candidate profiles, skills, companies, job sources, job postings and applications.
 - Database constraints for canonical job URL deduplication and one application per candidate/job pair.
-- Tests for schema registration, relationships, uniqueness constraints and session behavior.
+- Tests for schema registration, relationships, uniqueness constraints, session behavior, repositories and the Alembic migration on SQLite.
 
 The first migration is named `0001_initial_schema`. Run `alembic upgrade head` only after PostgreSQL is installed, the database and role have been created, and `.env` contains a valid `DATABASE_URL`.
 
@@ -135,6 +137,7 @@ The API binds to 127.0.0.1 by default. Keep it on localhost until authentication
 ### 6. Verify the service
 
 - GET http://127.0.0.1:8000/health
+- GET http://127.0.0.1:8000/api/v1/system/database
 - GET http://127.0.0.1:8000/api/v1/system/providers
 - GET http://127.0.0.1:8000/api/v1/system/openai-budget
 - POST http://127.0.0.1:8000/api/v1/models/generate
