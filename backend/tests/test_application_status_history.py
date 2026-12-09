@@ -1,10 +1,10 @@
 """Integration tests for the append-only application status history API."""
 
 from fastapi.testclient import TestClient
+from test_application_api import _create_candidate_and_job
 
 from careerdemon.database.session import get_db
 from careerdemon.main import app
-from test_application_api import _create_candidate_and_job
 
 
 def test_application_status_history_records_initial_and_changed_statuses(db_session):
