@@ -182,34 +182,36 @@ class OpenAIProvider:
                 max_output_tokens=request.max_output_tokens,
                 reasoning={"effort": "none"},
             )
-            content = result.output_text
-            if not content:
-                raise ProviderConfigurationError("OpenAI returned an empty model response.")
-
-            usage = result.usage
-            input_tokens = usage.input_tokens if usage else estimated_input_tokens
-            output_tokens = usage.output_tokens if usage else request.max_output_tokens
-            actual_cost = self._cost_inr(input_tokens, output_tokens)
-            self.ledger.settle(
-                reservation_id,
-                actual_cost_inr=actual_cost,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-            )
-            return ModelResponse(
-                content=content,
-                provider=self.name,
-                model=self.model,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                estimated_cost_inr=actual_cost,
-            )
         except Exception as exc:
             self.ledger.release(reservation_id)
             translated = _translate_provider_error(exc, self.name)
             if translated is exc:
                 raise
             raise translated from exc
+
+        usage = result.usage
+        input_tokens = usage.input_tokens if usage else estimated_input_tokens
+        output_tokens = usage.output_tokens if usage else request.max_output_tokens
+        actual_cost = self._cost_inr(input_tokens, output_tokens)
+        # Keep the reservation if settlement fails: releasing it could undercount a billed call.
+        self.ledger.settle(
+            reservation_id,
+            actual_cost_inr=actual_cost,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+        )
+        content = result.output_text
+        if not content:
+            raise ProviderConfigurationError("OpenAI returned an empty model response.")
+
+        return ModelResponse(
+            content=content,
+            provider=self.name,
+            model=self.model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            estimated_cost_inr=actual_cost,
+        )
 
 
 def build_providers(
