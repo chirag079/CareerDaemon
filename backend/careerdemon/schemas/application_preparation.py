@@ -50,3 +50,26 @@ class RecruiterMessageDraft(BaseModel):
     provider: str
     model: str
     requires_human_approval: Literal[True] = True
+
+
+class ApplicationAnswerApprovalRequest(BaseModel):
+    """Explicit approval for a generated application answer."""
+
+    approved: Literal[True]
+    draft: ApplicationAnswerDraft
+
+
+class RecruiterMessageApprovalRequest(BaseModel):
+    """Explicit approval for generated recruiter outreach."""
+
+    approved: Literal[True]
+    draft: RecruiterMessageDraft
+
+
+class ApplicationMaterialRead(BaseModel):
+    """Persisted human-approved application material."""
+
+    id: str
+    material_type: Literal["application_answer", "recruiter_message"]
+    content: dict
+    approved_at: str
