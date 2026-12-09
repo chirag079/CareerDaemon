@@ -2,7 +2,8 @@
 
 from dataclasses import asdict
 from functools import lru_cache
-from typing import Any
+from typing import Annotated, Any
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy.exc import IntegrityError
@@ -105,7 +106,7 @@ def _candidate_response(candidate: CandidateProfile) -> CandidateProfileRead:
 )
 def create_candidate(
     payload: CandidateProfileCreate,
-    session: Session = Depends(get_db),
+    session: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfileRead:
     """Create the canonical candidate profile used by matching and tailoring."""
     candidate = CandidateProfile(**payload.model_dump())
