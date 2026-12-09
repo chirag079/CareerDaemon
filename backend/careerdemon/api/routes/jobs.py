@@ -1,5 +1,6 @@
 """Job discovery endpoints for configured public Greenhouse and Lever boards."""
 
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,10 +11,10 @@ from careerdemon.db.repositories import JobRepository
 from careerdemon.db.session import get_db_session
 from careerdemon.jobs.schemas import JobPosting
 from careerdemon.profiles.schemas import CandidateProfile
-from careerdemon.workflow.graph import build_job_hunt_graph
 from careerdemon.sources.base import JobSourceError
 from careerdemon.sources.greenhouse import GreenhouseConnector
 from careerdemon.sources.lever import LeverConnector
+from careerdemon.workflow.graph import build_job_hunt_graph
 
 router = APIRouter(prefix="/api/v1/jobs", tags=["jobs"])
 
@@ -26,8 +27,6 @@ class SourceBoard(BaseModel):
     @field_validator("board_id")
     @classmethod
     def validate_board_id(cls, value: str) -> str:
-        import re
-
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", value):
             raise ValueError("Board identifier contains unsupported characters")
         return value
