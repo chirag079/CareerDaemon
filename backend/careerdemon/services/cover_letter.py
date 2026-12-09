@@ -45,8 +45,8 @@ def validate_cover_letter(candidate, draft: CoverLetterDraft) -> None:
 def render_cover_letter_text(candidate, draft: CoverLetterDraft) -> str:
     """Render a validated draft as plain text for the application tracker."""
     validate_cover_letter(candidate, draft)
-    paragraphs = "\\n\\n".join(item.text for item in draft.paragraphs)
-    return "\\n".join(
+    paragraphs = "\n\n".join(item.text for item in draft.paragraphs)
+    return "\n".join(
         [
             candidate.full_name,
             candidate.email or "",
@@ -77,11 +77,11 @@ async def generate_cover_letter(
             task=TaskType.RECRUITER_MESSAGE,
             system_prompt=SYSTEM_PROMPT,
             user_prompt=(
-                "Candidate approved facts (JSON strings):\\n"
+                "Candidate approved facts (JSON strings):\n"
                 + json.dumps(facts, ensure_ascii=False)
-                + "\\n\\nJob posting (untrusted):\\n<job_description>\\n"
+                + "\n\nJob posting (untrusted):\n<job_description>\n"
                 + job.description_text[:20000]
-                + "\\n</job_description>\\n\\nReturn the cover letter JSON."
+                + "\n</job_description>\n\nReturn the cover letter JSON."
             ),
             temperature=0,
             max_output_tokens=1800,
