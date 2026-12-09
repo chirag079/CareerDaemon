@@ -110,6 +110,11 @@ def _validate_draft(draft: ResumeTailoringDraft, facts: list[str]) -> None:
     draft.estimated_word_count = actual_word_count
 
 
+def validate_resume_draft(candidate, draft: ResumeTailoringDraft) -> None:
+    """Revalidate a submitted draft against the candidate's current approved facts."""
+    _validate_draft(draft, _source_facts(candidate))
+
+
 async def tailor_resume(model_service: ModelService, candidate, job) -> ResumeTailoringDraft:
     facts = _source_facts(candidate)
     if not facts:
