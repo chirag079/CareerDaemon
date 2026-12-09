@@ -7,7 +7,7 @@ from typing import Any
 from openai import AsyncOpenAI
 
 from careerdemon.config import Settings
-from careerdemon.models.budget import BudgetExceededError, OpenAIBudgetLedger, estimate_cost_inr
+from careerdemon.models.budget import OpenAIBudgetLedger, estimate_cost_inr
 from careerdemon.models.contracts import ModelRequest, ModelResponse
 
 
