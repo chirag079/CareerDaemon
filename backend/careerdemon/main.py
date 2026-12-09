@@ -1,5 +1,6 @@
 """FastAPI application entry point."""
 
+from dataclasses import asdict
 from functools import lru_cache
 from typing import Any
 
@@ -69,7 +70,7 @@ async def provider_status() -> dict[str, Any]:
 async def openai_budget() -> dict[str, Any]:
     """Return the current month's OpenAI spend, reservations and remaining budget."""
     _, ledger, _ = get_model_runtime()
-    return ledger.summary().model_dump()
+    return asdict(ledger.summary())
 
 
 @app.post("/api/v1/models/generate", response_model=ModelResponse, tags=["models"])
