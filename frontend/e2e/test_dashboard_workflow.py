@@ -159,6 +159,7 @@ def test_discover_save_track_and_review_application_history() -> None:
             page.add_init_script(
                 f"localStorage.setItem('careerdemon.candidateId', '{CANDIDATE_ID}')"
             )
+            page.route("**/health", api_stub)
             page.route("**/api/**", api_stub)
             page.goto(BASE_URL, wait_until="networkidle")
 
