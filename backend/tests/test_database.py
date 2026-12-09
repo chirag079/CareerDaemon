@@ -13,22 +13,10 @@ from careerdemon.database.models import (
     JobSkill,
     Skill,
 )
-from careerdemon.database.session import create_database_engine, get_session_factory
+from careerdemon.database.session import create_database_engine
 
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
-
-
-@pytest.fixture
-def db_session():
-    engine = create_database_engine("sqlite:///:memory:")
-    Base.metadata.create_all(engine)
-    session = get_session_factory(engine)()
-    try:
-        yield session
-    finally:
-        session.close()
-        engine.dispose()
 
 
 def test_all_expected_tables_are_registered():
