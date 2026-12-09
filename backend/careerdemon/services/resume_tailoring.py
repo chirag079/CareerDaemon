@@ -96,8 +96,19 @@ def _validate_draft(draft: ResumeTailoringDraft, facts: list[str]) -> None:
             raise ResumeTailoringError(
                 "A tailored bullet introduced a numeric claim absent from its evidence."
             )
-    if draft.estimated_word_count > MAX_RESUME_WORDS:
+    rendered_text = " ".join(
+        [
+            draft.headline or "",
+            draft.summary,
+            *draft.skills_to_highlight,
+            *(item.text for item in draft.experience_bullets),
+            *(item.text for item in draft.project_bullets),
+        ]
+    )
+    actual_word_count = len(rendered_text.split())
+    if actual_word_count > MAX_RESUME_WORDS:
         raise ResumeTailoringError("The tailored resume exceeds the 500-word one-page budget.")
+    draft.estimated_word_count = actual_word_count
 
 
 async def tailor_resume(model_service: ModelService, candidate, job) -> ResumeTailoringDraft:
