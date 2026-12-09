@@ -84,7 +84,11 @@ def get_candidate_job_matches(
             normalized = skill.casefold()
             if normalized in job_skill_names or _contains_phrase(searchable_text, normalized):
                 matched_skills.append(skill)
-        skill_score = round(40 * len(matched_skills) / len(candidate_skills)) if candidate_skills else 0
+        skill_score = (
+            round(40 * len(matched_skills) / len(candidate_skills))
+            if candidate_skills
+            else 0
+        )
 
         country_match = bool(
             job.country and job.country.casefold() in preferred_countries
