@@ -1,5 +1,7 @@
 """Business logic for candidate profile and skill management."""
 
+from uuid import UUID
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
@@ -7,7 +9,9 @@ from careerdemon.database.models import CandidateProfile, CandidateSkill, Skill
 from careerdemon.schemas.candidates import CandidateSkillInput
 
 
-def get_candidate_with_skills(session: Session, candidate_id) -> CandidateProfile | None:
+def get_candidate_with_skills(
+    session: Session, candidate_id: UUID
+) -> CandidateProfile | None:
     """Fetch a candidate and eagerly load the associated skill records."""
     statement = (
         select(CandidateProfile)
@@ -22,9 +26,14 @@ def replace_candidate_skills(
     candidate: CandidateProfile,
     skills: list[CandidateSkillInput],
 ) -> CandidateProfile:
-    """Synchronize a candidate's skills without delete/reinsert key collisions."""
-    existing_by_skill_id = {entry.skill_id: entry for entry in candidate.skills}
-    retained_skill_ids: set = set()
+    """Synchronize skill associations using explicit foreign keys."""
+    existing_associations = session.scalars(
+        select(CandidateSkill).where(
+            CandidateSkill.candidate_profile_id == candidate.id
+        )
+    ).all()
+    existing_by_skill_id = {entry.skill_id: entry for entry in existing_associations}
+    desired_skill_ids: set[UUID] = set()
     seen_names: set[str] = set()
 
     for item in skills:
@@ -41,22 +50,25 @@ def replace_candidate_skills(
             session.add(skill)
             session.flush()
 
+        desired_skill_ids.add(skill.id)
         association = existing_by_skill_id.get(skill.id)
         if association is None:
-            association = CandidateSkill(
-                skill_id=skill.id,
-                skill=skill,
-                proficiency_level=item.proficiency_level,
-                years_experience=item.years_experience,
+            session.add(
+                CandidateSkill(
+                    candidate_profile_id=candidate.id,
+                    skill_id=skill.id,
+                    proficiency_level=item.proficiency_level,
+                    years_experience=item.years_experience,
+                )
             )
-            candidate.skills.append(association)
         else:
             association.proficiency_level = item.proficiency_level
             association.years_experience = item.years_experience
-        retained_skill_ids.add(skill.id)
 
-    candidate.skills[:] = [
-        entry for entry in candidate.skills if entry.skill_id in retained_skill_ids
-    ]
+    for skill_id, association in existing_by_skill_id.items():
+        if skill_id not in desired_skill_ids:
+            session.delete(association)
+
     session.flush()
+    session.expire(candidate, ["skills"])
     return candidate
