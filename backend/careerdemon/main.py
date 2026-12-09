@@ -6,6 +6,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+import httpx
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -27,8 +28,16 @@ from careerdemon.schemas.candidates import (
     CandidateSkillInput,
     CandidateSkillRead,
 )
-from careerdemon.schemas.jobs import JobIngestRequest, JobIngestResult, JobPostingRead
+from careerdemon.schemas.jobs import (
+    GreenhouseSyncRequest,
+    JobIngestRequest,
+    JobIngestResult,
+    JobPostingRead,
+    JobSyncResult,
+    LeverSyncRequest,
+)
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
+from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 
 settings = get_settings()
@@ -254,6 +263,82 @@ def ingest_job(
 
     response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
     return JobIngestResult(created=created, job=_job_response(job))
+
+
+def _sync_jobs(session: Session, jobs: list[JobIngestRequest]) -> JobSyncResult:
+    """Persist a fetched batch atomically through the canonical ingestion service."""
+    created = 0
+    updated = 0
+    try:
+        for payload in jobs:
+            _, was_created = ingest_job_record(session, payload)
+            if was_created:
+                created += 1
+            else:
+                updated += 1
+        session.commit()
+    except (IntegrityError, ValueError):
+        session.rollback()
+        raise
+    return JobSyncResult(fetched=len(jobs), created=created, updated=updated)
+
+
+@app.post("/api/v1/jobs/sync/greenhouse", response_model=JobSyncResult, tags=["jobs"])
+def sync_greenhouse_jobs(
+    payload: GreenhouseSyncRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> JobSyncResult:
+    """Fetch a public Greenhouse board and persist its normalized job postings."""
+    try:
+        jobs = fetch_greenhouse_jobs(
+            company_name=payload.company_name,
+            board_token=payload.board_token,
+            country=payload.country,
+            company_website_url=payload.company_website_url,
+            careers_url=payload.careers_url,
+        )
+        return _sync_jobs(session, jobs)
+    except httpx.HTTPError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Greenhouse job board could not be reached.",
+        ) from exc
+    except (IntegrityError, ValueError) as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Greenhouse jobs could not be normalized or saved.",
+        ) from exc
+
+
+@app.post("/api/v1/jobs/sync/lever", response_model=JobSyncResult, tags=["jobs"])
+def sync_lever_jobs(
+    payload: LeverSyncRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> JobSyncResult:
+    """Fetch a public Lever site and persist its normalized job postings."""
+    try:
+        jobs = fetch_lever_jobs(
+            company_name=payload.company_name,
+            site=payload.site,
+            country=payload.country,
+            company_website_url=payload.company_website_url,
+            careers_url=payload.careers_url,
+        )
+        return _sync_jobs(session, jobs)
+    except httpx.HTTPError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Lever job board could not be reached.",
+        ) from exc
+    except (IntegrityError, ValueError) as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Lever jobs could not be normalized or saved.",
+        ) from exc
 
 
 @app.get(
