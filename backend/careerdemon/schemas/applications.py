@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, HttpUrl
 
 from careerdemon.schemas.jobs import JobPostingRead
+from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
 
 ApplicationStatus = Literal[
     "saved",
@@ -38,14 +39,22 @@ class ApplicationUpdate(BaseModel):
     applied_at: datetime | None = None
 
 
+class ResumeApprovalRequest(BaseModel):
+    """Require an explicit human confirmation before saving a tailored resume."""
+
+    approved: Literal[True]
+    draft: ResumeTailoringDraft
+
+
 class ApplicationRead(BaseModel):
-    """Application tracker item with its associated job."""
+    """Application tracker item with its associated job and approved resume."""
 
     id: UUID
     candidate_id: UUID
     status: ApplicationStatus
     application_url: str | None
     notes: str | None
+    tailored_resume_text: str | None
     applied_at: datetime | None
     created_at: datetime
     updated_at: datetime
