@@ -37,6 +37,7 @@ from careerdemon.schemas.candidates import (
     CandidateSkillInput,
     CandidateSkillRead,
 )
+from careerdemon.schemas.cover_letter import CoverLetterDraft
 from careerdemon.schemas.jobs import (
     GreenhouseSyncRequest,
     JobIngestRequest,
@@ -45,7 +46,6 @@ from careerdemon.schemas.jobs import (
     JobSyncResult,
     LeverSyncRequest,
 )
-from careerdemon.schemas.cover_letter import CoverLetterDraft
 from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
