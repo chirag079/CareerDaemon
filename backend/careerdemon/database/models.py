@@ -38,6 +38,9 @@ class CandidateProfile(TimestampMixin, Base):
     target_roles: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     preferred_countries: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     preferred_work_modes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    experience: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    education: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    projects: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
 
     skills: Mapped[list["CandidateSkill"]] = relationship(
         back_populates="candidate", cascade="all, delete-orphan"
