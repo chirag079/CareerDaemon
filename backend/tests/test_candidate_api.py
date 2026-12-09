@@ -51,6 +51,27 @@ def test_candidate_profile_crud_and_skill_replacement(db_session):
                 "FastAPI",
             }
 
+            repeated_skills = client.put(
+                f"/api/v1/candidates/{candidate_id}/skills",
+                json=[
+                    {
+                        "name": "Python",
+                        "proficiency_level": "advanced",
+                        "years_experience": 2,
+                    },
+                    {
+                        "name": "FastAPI",
+                        "proficiency_level": "intermediate",
+                        "years_experience": 1,
+                    },
+                ],
+            )
+            assert repeated_skills.status_code == 200
+            python_skill = next(
+                item for item in repeated_skills.json()["skills"] if item["name"] == "Python"
+            )
+            assert python_skill["proficiency_level"] == "advanced"
+
             updated = client.patch(
                 f"/api/v1/candidates/{candidate_id}",
                 json={
