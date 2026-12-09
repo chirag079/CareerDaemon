@@ -54,6 +54,7 @@ class JobPosting(BaseModel):
     country: str | None = None
     work_mode: str | None = None
     employment_type: str | None = None
+    required_skills: list[str] = Field(default_factory=list)
     minimum_experience_years: float | None = Field(default=None, ge=0)
     maximum_experience_years: float | None = Field(default=None, ge=0)
     salary: SalaryInfo = Field(default_factory=SalaryInfo)
