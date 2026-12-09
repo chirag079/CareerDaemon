@@ -28,8 +28,12 @@ def upgrade() -> None:
         sa.Column("target_roles", sa.JSON(), nullable=False),
         sa.Column("preferred_countries", sa.JSON(), nullable=False),
         sa.Column("preferred_work_modes", sa.JSON(), nullable=False),
-        sa.Column(\n            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False\n        ),
-        sa.Column(\n            "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False\n        ),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("email"),
     )
@@ -77,7 +81,9 @@ def upgrade() -> None:
         sa.Column("skill_id", sa.Uuid(), nullable=False),
         sa.Column("proficiency_level", sa.String(length=40), nullable=True),
         sa.Column("years_experience", sa.Numeric(precision=4, scale=1), nullable=True),
-        sa.ForeignKeyConstraint(\n            ["candidate_profile_id"], ["candidate_profiles.id"], ondelete="CASCADE"\n        ),
+        sa.ForeignKeyConstraint(
+            ["candidate_profile_id"], ["candidate_profiles.id"], ondelete="CASCADE"
+        ),
         sa.ForeignKeyConstraint(["skill_id"], ["skills.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("candidate_profile_id", "skill_id"),
     )
@@ -100,7 +106,9 @@ def upgrade() -> None:
         sa.Column("salary_max", sa.Numeric(precision=14, scale=2), nullable=True),
         sa.Column("salary_currency", sa.String(length=3), nullable=True),
         sa.Column("posted_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column(\n            "first_seen_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False\n        ),
+        sa.Column(
+            "first_seen_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
         sa.Column("last_verified_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("status", sa.String(length=40), nullable=False),
         sa.Column("raw_payload", sa.JSON(), nullable=False),
@@ -140,7 +148,9 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["candidate_profile_id"], ["candidate_profiles.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["job_posting_id"], ["job_postings.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint(\n            "candidate_profile_id", "job_posting_id", name="uq_application_candidate_job"\n        ),
+        sa.UniqueConstraint(
+            "candidate_profile_id", "job_posting_id", name="uq_application_candidate_job"
+        ),
     )
     op.create_index("ix_applications_status", "applications", ["status"])
 
