@@ -1,6 +1,6 @@
 """Business logic for normalizing and persisting discovered job postings."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import urlsplit, urlunsplit
 
 from sqlalchemy import select
@@ -99,6 +99,6 @@ def ingest_job(session: Session, payload: JobIngestRequest) -> tuple[JobPosting,
             setattr(job, field, value)
         job.company_id = company.id
         job.status = "active"
-    job.last_verified_at = datetime.now(timezone.utc)
+    job.last_verified_at = datetime.now(UTC)
     session.flush()
     return job, created
