@@ -1,7 +1,7 @@
 """Typed application settings loaded from environment variables."""
 
-from functools import lru_cache
 import ipaddress
+from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
