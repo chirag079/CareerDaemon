@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+from contextlib import contextmanager
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from collections.abc import Iterator
 
 
 class BudgetExceededError(RuntimeError):
@@ -43,8 +45,20 @@ class OpenAIBudgetLedger:
         connection.row_factory = sqlite3.Row
         return connection
 
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS openai_usage (
@@ -75,7 +89,7 @@ class OpenAIBudgetLedger:
         reservation_id = str(uuid.uuid4())
         month_start = self._month_start(now)
 
-        with self._lock, self._connect() as connection:
+        with self._lock, self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
             # A crashed process must not leave a reservation blocking the budget forever.
             stale_before = (now - timedelta(hours=24)).isoformat()
@@ -141,7 +155,7 @@ class OpenAIBudgetLedger:
     def monthly_summary(self) -> dict[str, float]:
         now = datetime.now(UTC)
         month_start = self._month_start(now)
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 """
                 SELECT
