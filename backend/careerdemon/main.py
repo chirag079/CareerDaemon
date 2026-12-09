@@ -429,8 +429,11 @@ def export_tailored_resume_pdf(
         raise HTTPException(status_code=404, detail="Job posting not found.")
 
     try:
+        # The client may have edited the draft after generation. Revalidate it
+        # against the current approved profile before rendering any document.
+        validate_resume_draft(candidate, draft)
         pdf_bytes = render_resume_pdf(candidate, draft)
-    except ResumePdfRenderError as exc:
+    except (ResumeTailoringError, ResumePdfRenderError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     filename = f"{candidate.full_name.strip().replace(' ', '_')}_Resume.pdf"
@@ -676,7 +679,10 @@ def approve_application_resume(
 
     try:
         validate_resume_draft(candidate, draft)
-    except ResumeTailoringError as exc:
+        # Approval must never save a resume that cannot be exported in the
+        # promised one-page A4 format at readable font sizes.
+        render_resume_pdf(candidate, draft)
+    except (ResumeTailoringError, ResumePdfRenderError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     sections = [
@@ -756,8 +762,11 @@ def approve_application_packet(
 
     try:
         validate_resume_draft(candidate, resume_draft)
+        # Keep the two-document approval atomic: neither document is saved
+        # unless the resume also passes the physical A4 page-count check.
+        render_resume_pdf(candidate, resume_draft)
         cover_letter_text = render_cover_letter_text(candidate, cover_letter_draft)
-    except (ResumeTailoringError, CoverLetterError) as exc:
+    except (ResumeTailoringError, ResumePdfRenderError, CoverLetterError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     sections = [

@@ -198,6 +198,61 @@ def test_approved_resume_is_saved_to_application_without_changing_master_resume(
         app.dependency_overrides.pop(get_db, None)
 
 
+def test_resume_approval_rejects_draft_that_overflows_a4_page(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            saved = client.post(
+                "/api/v1/applications",
+                json={"candidate_id": candidate_id, "job_id": job_id},
+            )
+            application_id = saved.json()["id"]
+            payload = _resume_draft_payload(candidate_id, job_id)
+            payload["summary"] = " ".join(["extraordinarylengthword"] * 300)
+
+            response = client.post(
+                f"/api/v1/candidates/{candidate_id}/applications/{application_id}/resume/approve",
+                json={"approved": True, "draft": payload},
+            )
+
+            assert response.status_code == 422
+            assert "does not fit on one A4 page" in response.json()["detail"]
+            application = client.get(
+                f"/api/v1/candidates/{candidate_id}/applications"
+            ).json()[0]
+            assert application["tailored_resume_text"] is None
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_resume_pdf_export_revalidates_current_profile_evidence(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            payload = _resume_draft_payload(candidate_id, job_id)
+            payload["experience_bullets"][0]["source_evidence"] = (
+                "Led a team of 20 engineers."
+            )
+
+            response = client.post(
+                f"/api/v1/candidates/{candidate_id}/jobs/{job_id}/resume-pdf",
+                json=payload,
+            )
+
+            assert response.status_code == 422
+            assert "source evidence" in response.json()["detail"]
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
 def test_resume_approval_requires_explicit_true_confirmation(db_session):
     def override_get_db():
         yield db_session
