@@ -11,9 +11,10 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from careerdemon.db.models import ApplicationRecord, JobRecord
+from careerdemon.db.models import ApplicationRecord, JobRecord, ResumeVersionRecord
 from careerdemon.db.session import get_db_session
 
 router = APIRouter(prefix="/api/v1/applications", tags=["applications"])
@@ -47,10 +48,7 @@ async def prepare_application(
         raise HTTPException(status_code=409, detail="An application already exists for this job")
 
     if payload.resume_version_id is not None:
-        resume_exists = await session.get(
-            __import__("careerdemon.db.models", fromlist=["ResumeVersionRecord"]).ResumeVersionRecord,
-            payload.resume_version_id,
-        )
+        resume_exists = await session.get(ResumeVersionRecord, payload.resume_version_id)
         if resume_exists is None:
             raise HTTPException(status_code=404, detail="Resume version not found")
 
@@ -62,7 +60,13 @@ async def prepare_application(
         application_answers=payload.answers,
     )
     session.add(application)
-    await session.commit()
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(
+            status_code=409, detail="An application already exists for this job"
+        ) from exc
     await session.refresh(application)
     return {
         "application_id": str(application.id),
@@ -115,6 +119,7 @@ async def approve_application(
     if application.status != "prepared" or not application.approval_required:
         raise HTTPException(status_code=409, detail="Application is not awaiting approval")
     application.status = "approved"
+    application.approval_required = False
     application.approved_at = datetime.now(UTC)
     await session.commit()
     return {"application_id": str(application.id), "status": application.status}
