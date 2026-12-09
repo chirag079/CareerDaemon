@@ -5,20 +5,21 @@ from functools import lru_cache
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from careerdemon import __version__
 from careerdemon.config import Settings, get_settings
 from careerdemon.database.health import check_database_connection
-from careerdemon.database.models import CandidateProfile
+from careerdemon.database.models import CandidateProfile, JobPosting
 from careerdemon.database.session import get_db
 from careerdemon.models.budget import BudgetLedger
 from careerdemon.models.contracts import ModelRequest, ModelResponse
 from careerdemon.models.providers import build_providers
 from careerdemon.models.service import ModelService
 from careerdemon.repositories.candidates import CandidateRepository
+from careerdemon.repositories.jobs import JobPostingRepository
 from careerdemon.schemas.candidates import (
     CandidateProfileCreate,
     CandidateProfileRead,
@@ -26,7 +27,9 @@ from careerdemon.schemas.candidates import (
     CandidateSkillInput,
     CandidateSkillRead,
 )
+from careerdemon.schemas.jobs import JobIngestRequest, JobIngestResult, JobPostingRead
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
+from careerdemon.services.jobs import ingest_job as ingest_job_record
 
 settings = get_settings()
 
@@ -95,6 +98,32 @@ def _candidate_response(candidate: CandidateProfile) -> CandidateProfileRead:
         ],
         created_at=candidate.created_at,
         updated_at=candidate.updated_at,
+    )
+
+
+def _job_response(job: JobPosting) -> JobPostingRead:
+    """Build a stable API response with readable company and source names."""
+    return JobPostingRead(
+        id=job.id,
+        company_name=job.company.name if job.company else None,
+        source_name=job.source.name if job.source else None,
+        external_id=job.external_id,
+        title=job.title,
+        description_text=job.description_text,
+        canonical_url=job.canonical_url,
+        location=job.location,
+        country=job.country,
+        work_mode=job.work_mode,
+        employment_type=job.employment_type,
+        experience_min_years=job.experience_min_years,
+        experience_max_years=job.experience_max_years,
+        salary_min=job.salary_min,
+        salary_max=job.salary_max,
+        salary_currency=job.salary_currency,
+        posted_at=job.posted_at,
+        first_seen_at=job.first_seen_at,
+        last_verified_at=job.last_verified_at,
+        status=job.status,
     )
 
 
@@ -198,6 +227,54 @@ def replace_candidate_skill_list(
 
     saved = get_candidate_with_skills(session, candidate_id)
     return _candidate_response(saved)
+
+
+@app.post(
+    "/api/v1/jobs/ingest",
+    response_model=JobIngestResult,
+    tags=["jobs"],
+)
+def ingest_job(
+    payload: JobIngestRequest,
+    response: Response,
+    session: Annotated[Session, Depends(get_db)],
+) -> JobIngestResult:
+    """Create or refresh one normalized job while retaining source provenance."""
+    try:
+        job, created = ingest_job_record(session, payload)
+        session.commit()
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Job conflicts with an existing record.") from exc
+
+    response.status_code = status.HTTP_201_CREATED if created else status.HTTP_200_OK
+    return JobIngestResult(created=created, job=_job_response(job))
+
+
+@app.get(
+    "/api/v1/jobs",
+    response_model=list[JobPostingRead],
+    tags=["jobs"],
+)
+def list_jobs(
+    session: Annotated[Session, Depends(get_db)],
+    country: str | None = None,
+    work_mode: str | None = Query(default=None, pattern="^(onsite|hybrid|remote)$"),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[JobPostingRead]:
+    """List active jobs with optional location and work-mode filters."""
+    jobs = JobPostingRepository.list_active(
+        session,
+        country=country,
+        work_mode=work_mode,
+        limit=limit,
+        offset=offset,
+    )
+    return [_job_response(job) for job in jobs]
 
 
 @app.get("/api/v1/system/providers", tags=["system"])
