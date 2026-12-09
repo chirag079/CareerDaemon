@@ -1,3 +1,7 @@
+import sqlite3
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import pytest
 from careerdemon.models.budget import BudgetLedger
 from careerdemon.models.errors import BudgetExceededError
@@ -51,10 +55,6 @@ def test_release_does_not_count_as_spend(tmp_path):
 
 
 def test_stale_reservations_are_released_before_new_reservation(tmp_path):
-    import sqlite3
-    from datetime import datetime, timedelta
-    from zoneinfo import ZoneInfo
-
     ledger = make_ledger(tmp_path)
     reservation = ledger.reserve(
         provider="openai", model="gpt-6-luna", maximum_cost_inr=100
