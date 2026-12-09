@@ -2,6 +2,8 @@
 
 from io import BytesIO
 
+import pytest
+
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.services.resumes import (
@@ -11,7 +13,6 @@ from careerdemon.services.resumes import (
 )
 from docx import Document
 from fastapi.testclient import TestClient
-import pytest
 
 
 def _docx_bytes() -> bytes:
