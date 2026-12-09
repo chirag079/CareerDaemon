@@ -4,15 +4,28 @@ from dataclasses import asdict
 from functools import lru_cache
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, status
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from careerdemon import __version__
 from careerdemon.config import Settings, get_settings
 from careerdemon.database.health import check_database_connection
+from careerdemon.database.models import CandidateProfile
+from careerdemon.database.session import get_db
 from careerdemon.models.budget import BudgetLedger
 from careerdemon.models.contracts import ModelRequest, ModelResponse
 from careerdemon.models.providers import build_providers
 from careerdemon.models.service import ModelService
+from careerdemon.repositories.candidates import CandidateRepository
+from careerdemon.schemas.candidates import (
+    CandidateProfileCreate,
+    CandidateProfileRead,
+    CandidateProfileUpdate,
+    CandidateSkillInput,
+    CandidateSkillRead,
+)
+from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 
 settings = get_settings()
 
@@ -57,6 +70,133 @@ async def database_status() -> dict[str, Any]:
     if connected:
         return {"status": "connected", "database": "postgresql"}
     return {"status": "unavailable", "error_type": error_type}
+
+
+def _candidate_response(candidate: CandidateProfile) -> CandidateProfileRead:
+    """Build a stable API response without exposing ORM association internals."""
+    return CandidateProfileRead(
+        id=candidate.id,
+        full_name=candidate.full_name,
+        email=candidate.email,
+        headline=candidate.headline,
+        profile_summary=candidate.profile_summary,
+        master_resume_text=candidate.master_resume_text,
+        target_roles=candidate.target_roles,
+        preferred_countries=candidate.preferred_countries,
+        preferred_work_modes=candidate.preferred_work_modes,
+        skills=[
+            CandidateSkillRead(
+                name=entry.skill.name,
+                proficiency_level=entry.proficiency_level,
+                years_experience=entry.years_experience,
+            )
+            for entry in candidate.skills
+        ],
+        created_at=candidate.created_at,
+        updated_at=candidate.updated_at,
+    )
+
+
+@app.post(
+    "/api/v1/candidates",
+    response_model=CandidateProfileRead,
+    status_code=status.HTTP_201_CREATED,
+    tags=["candidates"],
+)
+def create_candidate(
+    payload: CandidateProfileCreate,
+    session: Session = Depends(get_db),
+) -> CandidateProfileRead:
+    """Create the canonical candidate profile used by matching and tailoring."""
+    candidate = CandidateProfile(**payload.model_dump())
+    try:
+        CandidateRepository.create(session, candidate)
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A candidate profile with this email already exists.",
+        ) from exc
+
+    saved = get_candidate_with_skills(session, candidate.id)
+    return _candidate_response(saved)
+
+
+@app.get(
+    "/api/v1/candidates/{candidate_id}",
+    response_model=CandidateProfileRead,
+    tags=["candidates"],
+)
+def read_candidate(
+    candidate_id: UUID,
+    session: Session = Depends(get_db),
+) -> CandidateProfileRead:
+    """Retrieve a candidate profile, including its normalized skills."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    return _candidate_response(candidate)
+
+
+@app.patch(
+    "/api/v1/candidates/{candidate_id}",
+    response_model=CandidateProfileRead,
+    tags=["candidates"],
+)
+def update_candidate(
+    candidate_id: UUID,
+    payload: CandidateProfileUpdate,
+    session: Session = Depends(get_db),
+) -> CandidateProfileRead:
+    """Update only the profile fields supplied by the caller."""
+    candidate = CandidateRepository.get_by_id(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(candidate, field, value)
+
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A candidate profile with this email already exists.",
+        ) from exc
+
+    saved = get_candidate_with_skills(session, candidate_id)
+    return _candidate_response(saved)
+
+
+@app.put(
+    "/api/v1/candidates/{candidate_id}/skills",
+    response_model=CandidateProfileRead,
+    tags=["candidates"],
+)
+def replace_candidate_skill_list(
+    candidate_id: UUID,
+    skills: list[CandidateSkillInput],
+    session: Session = Depends(get_db),
+) -> CandidateProfileRead:
+    """Replace a candidate's skill list while reusing shared skill records."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    try:
+        replace_candidate_skills(session, candidate, skills)
+        session.commit()
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Unable to save candidate skills.") from exc
+
+    saved = get_candidate_with_skills(session, candidate_id)
+    return _candidate_response(saved)
 
 
 @app.get("/api/v1/system/providers", tags=["system"])
