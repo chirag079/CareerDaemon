@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from careerdemon.database.models import CandidateProfile, JobPosting
 from careerdemon.models.service import ModelService
-from careerdemon.schemas.applications import ApplicationPacketRead
+from careerdemon.schemas.application_packet import ApplicationPacketRead
 from careerdemon.services.cover_letter import generate_cover_letter
 from careerdemon.services.matching import get_candidate_job_matches
 from careerdemon.services.resume_tailoring import tailor_resume
