@@ -30,7 +30,6 @@ from careerdemon.schemas.applications import (
     CoverLetterApprovalRequest,
     ResumeApprovalRequest,
 )
-from careerdemon.schemas.cover_letter import CoverLetterDraft
 from careerdemon.schemas.candidates import (
     CandidateProfileCreate,
     CandidateProfileRead,
@@ -46,17 +45,18 @@ from careerdemon.schemas.jobs import (
     JobSyncResult,
     LeverSyncRequest,
 )
+from careerdemon.schemas.cover_letter import CoverLetterDraft
 from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
+from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.cover_letter import (
     CoverLetterError,
     generate_cover_letter,
     render_cover_letter_text,
 )
-from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
 from careerdemon.services.resume_analysis import ResumeAnalysisError, analyze_resume
