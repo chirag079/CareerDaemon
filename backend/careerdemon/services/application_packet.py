@@ -2,7 +2,6 @@
 
 from functools import lru_cache
 from typing import Any, Literal, TypedDict
-from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.orm import Session
@@ -10,9 +9,9 @@ from sqlalchemy.orm import Session
 from careerdemon.database.models import CandidateProfile, JobPosting
 from careerdemon.models.service import ModelService
 from careerdemon.schemas.applications import ApplicationPacketRead
-from careerdemon.services.cover_letter import CoverLetterError, generate_cover_letter
+from careerdemon.services.cover_letter import generate_cover_letter
 from careerdemon.services.matching import get_candidate_job_matches
-from careerdemon.services.resume_tailoring import ResumeTailoringError, tailor_resume
+from careerdemon.services.resume_tailoring import tailor_resume
 
 
 class PacketState(TypedDict, total=False):
@@ -56,7 +55,7 @@ async def _generate_resume(state: PacketState) -> dict:
             state["model_service"], state["candidate"], state["job"]
         )
         return {"resume_draft": draft}
-    except (ResumeTailoringError, Exception) as exc:
+    except Exception as exc:
         return {"errors": [*state.get("errors", []), f"Resume: {exc}"]}
 
 
@@ -66,7 +65,7 @@ async def _generate_cover_letter(state: PacketState) -> dict:
             state["model_service"], state["candidate"], state["job"]
         )
         return {"cover_letter_draft": draft}
-    except (CoverLetterError, Exception) as exc:
+    except Exception as exc:
         return {"errors": [*state.get("errors", []), f"Cover letter: {exc}"]}
 
 
