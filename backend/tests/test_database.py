@@ -1,7 +1,6 @@
 from uuid import UUID
 
 import pytest
-
 from careerdemon.database.base import Base
 from careerdemon.database.models import (
     Application,
@@ -9,12 +8,11 @@ from careerdemon.database.models import (
     CandidateSkill,
     Company,
     JobPosting,
-    JobSource,
     JobSkill,
+    JobSource,
     Skill,
 )
 from careerdemon.database.session import create_database_engine
-
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
 
