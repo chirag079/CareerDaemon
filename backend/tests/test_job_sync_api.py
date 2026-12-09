@@ -1,7 +1,6 @@
 """API tests for syncing public Greenhouse and Lever job boards."""
 
 import httpx
-
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.schemas.jobs import JobIngestRequest
