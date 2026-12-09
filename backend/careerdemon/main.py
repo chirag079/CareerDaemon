@@ -1,6 +1,7 @@
 """FastAPI application entry point."""
 
 from dataclasses import asdict
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Any
 from uuid import UUID
@@ -20,6 +21,7 @@ from careerdemon.database.health import check_database_connection
 from careerdemon.database.models import (
     Application,
     ApplicationMaterial,
+    ApplicationStatusEvent,
     CandidateProfile,
     JobPosting,
 )
@@ -41,6 +43,7 @@ from careerdemon.schemas.application_preparation import (
     RecruiterMessageDraft,
     RecruiterMessageRequest,
 )
+from careerdemon.schemas.application_status_history import ApplicationStatusEventRead
 from careerdemon.schemas.applications import (
     ApplicationCreate,
     ApplicationPacketApprovalRequest,
@@ -791,6 +794,16 @@ def save_application(
         )
         application.notes = payload.notes
         application.applied_at = payload.applied_at
+        session.flush()
+        session.add(
+            ApplicationStatusEvent(
+                application_id=application.id,
+                from_status=None,
+                to_status=application.status,
+                note="Application added to tracker.",
+                changed_at=datetime.now(UTC),
+            )
+        )
         session.commit()
         response.status_code = status.HTTP_201_CREATED
     else:
@@ -824,6 +837,32 @@ def list_candidate_applications(
     return [_application_response(item) for item in applications]
 
 
+@app.get(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}/history",
+    response_model=list[ApplicationStatusEventRead],
+    tags=["applications"],
+)
+def get_application_status_history(
+    candidate_id: UUID,
+    application_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+) -> list[ApplicationStatusEventRead]:
+    """Return the append-only status timeline for one candidate-owned application."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    events = session.scalars(
+        select(ApplicationStatusEvent)
+        .where(ApplicationStatusEvent.application_id == application_id)
+        .order_by(
+            ApplicationStatusEvent.from_status.is_not(None),
+            ApplicationStatusEvent.changed_at,
+            ApplicationStatusEvent.id,
+        )
+    ).all()
+    return [ApplicationStatusEventRead.model_validate(event) for event in events]
+
+
 @app.patch(
     "/api/v1/candidates/{candidate_id}/applications/{application_id}",
     response_model=ApplicationRead,
@@ -840,13 +879,25 @@ def update_candidate_application(
     if application is None or application.candidate_profile_id != candidate_id:
         raise HTTPException(status_code=404, detail="Application not found.")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    previous_status = application.status
+    changes = payload.model_dump(exclude_unset=True)
+    for field, value in changes.items():
         if value is None:
             continue
         if field == "application_url":
             value = str(value)
         setattr(application, field, value)
 
+    if application.status != previous_status:
+        session.add(
+            ApplicationStatusEvent(
+                application_id=application.id,
+                from_status=previous_status,
+                to_status=application.status,
+                note=changes.get("notes"),
+                changed_at=datetime.now(UTC),
+            )
+        )
     session.commit()
     updated = ApplicationRepository.get_by_id(session, application_id)
     return _application_response(updated)

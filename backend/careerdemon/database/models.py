@@ -244,6 +244,33 @@ class Application(TimestampMixin, Base):
     materials: Mapped[list["ApplicationMaterial"]] = relationship(
         back_populates="application", cascade="all, delete-orphan"
     )
+    status_events: Mapped[list["ApplicationStatusEvent"]] = relationship(
+        back_populates="application", cascade="all, delete-orphan",
+        order_by="ApplicationStatusEvent.changed_at",
+    )
+
+
+class ApplicationStatusEvent(TimestampMixin, Base):
+    """Append-only record of a candidate-visible application status change."""
+
+    __tablename__ = "application_status_events"
+    __table_args__ = (
+        Index("ix_application_status_events_application_changed", "application_id", "changed_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("applications.id", ondelete="CASCADE"), nullable=False
+    )
+    from_status: Mapped[str | None] = mapped_column(String(40))
+    to_status: Mapped[str] = mapped_column(String(40), nullable=False)
+    changed_by: Mapped[str] = mapped_column(String(40), nullable=False, default="candidate")
+    note: Mapped[str | None] = mapped_column(Text)
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    application: Mapped["Application"] = relationship(back_populates="status_events")
 
 
 class ApplicationMaterial(TimestampMixin, Base):
