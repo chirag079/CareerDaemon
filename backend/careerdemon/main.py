@@ -124,7 +124,8 @@ app.add_middleware(
 async def reject_untrusted_browser_origins(request, call_next):
     """Reject cross-origin browser writes while keeping local CLI/API clients usable."""
     origin = request.headers.get("origin")
-    if request.method not in {"GET", "HEAD", "OPTIONS"} and origin and origin not in allowed_browser_origins:
+    is_write = request.method not in {"GET", "HEAD", "OPTIONS"}
+    if is_write and origin and origin not in allowed_browser_origins:
         return JSONResponse(status_code=403, content={"detail": "Untrusted browser origin."})
     return await call_next(request)
 
