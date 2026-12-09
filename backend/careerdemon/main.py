@@ -27,6 +27,7 @@ from careerdemon.schemas.applications import (
     ApplicationCreate,
     ApplicationRead,
     ApplicationUpdate,
+    ResumeApprovalRequest,
 )
 from careerdemon.schemas.candidates import (
     CandidateProfileCreate,
@@ -53,7 +54,11 @@ from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
 from careerdemon.services.resume_analysis import ResumeAnalysisError, analyze_resume
 from careerdemon.services.resume_pdf import ResumePdfRenderError, render_resume_pdf
-from careerdemon.services.resume_tailoring import ResumeTailoringError, tailor_resume
+from careerdemon.services.resume_tailoring import (
+    ResumeTailoringError,
+    tailor_resume,
+    validate_resume_draft,
+)
 from careerdemon.services.resumes import ResumeParsingError, extract_resume_text
 
 settings = get_settings()
@@ -469,6 +474,7 @@ def _application_response(application: Application) -> ApplicationRead:
         status=application.status,
         application_url=application.application_url,
         notes=application.notes,
+        tailored_resume_text=application.tailored_resume_text,
         applied_at=application.applied_at,
         created_at=application.created_at,
         updated_at=application.updated_at,
@@ -563,6 +569,80 @@ def update_candidate_application(
     session.commit()
     updated = ApplicationRepository.get_by_id(session, application_id)
     return _application_response(updated)
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}/resume/approve",
+    response_model=ApplicationRead,
+    tags=["applications"],
+)
+def approve_application_resume(
+    candidate_id: UUID,
+    application_id: UUID,
+    payload: ResumeApprovalRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationRead:
+    """Save a tailored resume only after explicit approval and evidence revalidation."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+
+    draft = payload.draft
+    if draft.candidate_id != candidate_id or draft.job_id != application.job_posting_id:
+        raise HTTPException(
+            status_code=422,
+            detail="The resume draft does not belong to this candidate and application job.",
+        )
+    if not draft.requires_human_approval:
+        raise HTTPException(
+            status_code=422,
+            detail="The draft must retain its human-approval requirement.",
+        )
+
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    try:
+        validate_resume_draft(candidate, draft)
+    except ResumeTailoringError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    sections = [
+        candidate.full_name,
+        candidate.email or "",
+        draft.headline or candidate.headline or "",
+        "PROFESSIONAL SUMMARY",
+        draft.summary,
+        "TECHNICAL SKILLS",
+        ", ".join(draft.skills_to_highlight),
+    ]
+    if draft.experience_bullets:
+        sections.extend(
+            ["EXPERIENCE", *[f"- {item.text}" for item in draft.experience_bullets]]
+        )
+    if draft.project_bullets:
+        sections.extend(
+            ["PROJECTS", *[f"- {item.text}" for item in draft.project_bullets]]
+        )
+    education = []
+    for item in candidate.education or []:
+        parts = [
+            item.get(key)
+            for key in ("qualification", "field_of_study", "institution", "graduation_date")
+            if item.get(key)
+        ]
+        if parts:
+            education.append(" | ".join(parts))
+    if education:
+        sections.extend(["EDUCATION", *education])
+
+    application.tailored_resume_text = "\\n".join(
+        section for section in sections if section
+    )
+    session.commit()
+    saved = ApplicationRepository.get_by_id(session, application_id)
+    return _application_response(saved)
 
 
 @app.get(
