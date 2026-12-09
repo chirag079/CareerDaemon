@@ -3,7 +3,6 @@
 import json
 
 import pytest
-
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.models.contracts import ModelResponse
