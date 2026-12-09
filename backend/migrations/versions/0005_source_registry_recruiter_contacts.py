@@ -3,7 +3,6 @@
 Revision ID: 0005_source_registry_recruiter_contacts
 Revises: 0004_job_verification
 """
-import uuid
 from collections.abc import Sequence
 
 import sqlalchemy as sa
