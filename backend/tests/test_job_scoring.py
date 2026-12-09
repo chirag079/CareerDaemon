@@ -12,7 +12,11 @@ def make_job(title: str, minimum: float | None, maximum: float | None) -> JobPos
             minimum=minimum,
             maximum=maximum,
             currency="INR" if minimum is not None or maximum is not None else None,
-            period=SalaryPeriod.YEAR if minimum is not None or maximum is not None else SalaryPeriod.UNKNOWN,
+            period=(
+                SalaryPeriod.YEAR
+                if minimum is not None or maximum is not None
+                else SalaryPeriod.UNKNOWN
+            ),
             source=SalarySource.EMPLOYER_POSTED,
             confidence=1 if minimum is not None or maximum is not None else 0,
         ),
