@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Activity, ArrowDownRight, ArrowUpRight, BriefcaseBusiness, Check, CheckCircle2,
+  ChevronDown, ChevronRight, CircleHelp, Clock3, Command, ExternalLink, FileCheck2,
+  FileText, Filter, Gauge, LayoutDashboard, LoaderCircle, LogOut, Menu, Plus,
+  Search, Send, Settings2, ShieldCheck, Sparkles, Target, UserRound, X
+} from "lucide-react";
+import { get, patch, post } from "./api";
+
+const NAV = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "discover", label: "Discover jobs", icon: Search },
+  { id: "applications", label: "Applications", icon: BriefcaseBusiness },
+  { id: "approvals", label: "Approval centre", icon: FileCheck2 },
+  { id: "profile", label: "My profile", icon: UserRound }
+];
+const STATUSES = ["saved", "applied", "interview", "offer", "rejected", "withdrawn"];
+const initialFilters = { keyword: "", country: "", work_mode: "", role: "" };
+const initials = (name = "Candidate") => name.split(/\s+/).slice(0, 2).map(x => x[0]).join("").toUpperCase();
+
+function App() {
+  const [section, setSection] = useState("overview");
+  const [candidate, setCandidate] = useState(null);
+  const [jobs, setJobs] = useState([]);
+  const [matches, setMatches] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [materials, setMaterials] = useState([]);
+  const [filters, setFilters] = useState(initialFilters);
+  const [searchText, setSearchText] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showProfile, setShowProfile] = useState(false);
+  const [mobileNav, setMobileNav] = useState(false);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({});
+  const [selectedApplication, setSelectedApplication] = useState(null);
+  const [draftQuestion, setDraftQuestion] = useState("");
+  const [draftAnswer, setDraftAnswer] = useState(null);
+  const [draftMessage, setDraftMessage] = useState(null);
+  const [providers, setProviders] = useState(null);
+
+  const candidateId = candidate?.id;
+  const refresh = useCallback(async (id = candidateId) => {
+    if (!id) return;
+    const [profile, jobRows, appRows, matchData] = await Promise.all([
+      get(`/api/v1/candidates/${id}`),
+      get("/api/v1/jobs?limit=100"),
+      get(`/api/v1/candidates/${id}/applications`),
+      get(`/api/v1/candidates/${id}/matches`)
+    ]);
+    setCandidate(profile); setProfileForm(profile); setJobs(jobRows);
+    setApplications(appRows); setMatches(matchData.matches || []);
+  }, [candidateId]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const health = await get("/health");
+        const saved = localStorage.getItem("careerdemon.candidateId");
+        if (!saved) { if (active) setShowProfile(true); return; }
+        const [profile, jobRows, appRows, matchData] = await Promise.all([
+          get(`/api/v1/candidates/${saved}`), get("/api/v1/jobs?limit=100"),
+          get(`/api/v1/candidates/${saved}/applications`), get(`/api/v1/candidates/${saved}/matches`)
+        ]);
+        if (!active) return;
+        setCandidate(profile); setProfileForm(profile); setJobs(jobRows);
+        setApplications(appRows); setMatches(matchData.matches || []);
+        try { setProviders(await get("/api/v1/system/providers")); } catch { setProviders(null); }
+        setNotice(health.status === "ok" ? "Local API connected" : "API connection needs attention");
+      } catch (e) { if (active) setError(`${e.message}. Start the FastAPI backend and check that it is listening on 127.0.0.1:8000.`); }
+      finally { if (active) setLoading(false); }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  const run = async (fn, success) => {
+    setBusy(true); setError(""); setNotice("");
+    try { await fn(); if (success) setNotice(success); }
+    catch (e) { setError(e.message || "Something went wrong"); }
+    finally { setBusy(false); }
+  };
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    await run(async () => {
+      let profile;
+      if (candidateId) profile = await patch(`/api/v1/candidates/${candidateId}`, {
+        full_name: profileForm.full_name, email: profileForm.email || null,
+        headline: profileForm.headline || null, profile_summary: profileForm.profile_summary || null,
+        target_roles: (profileForm.target_roles_text || (profileForm.target_roles || []).join(",")).split(",").map(x => x.trim()).filter(Boolean),
+        preferred_countries: (profileForm.preferred_countries_text || (profileForm.preferred_countries || []).join(",")).split(",").map(x => x.trim()).filter(Boolean),
+        preferred_work_modes: (profileForm.preferred_work_modes_text || (profileForm.preferred_work_modes || []).join(",")).split(",").map(x => x.trim()).filter(Boolean),
+        master_resume_text: profileForm.master_resume_text || null
+      });
+      else profile = await post("/api/v1/candidates", {
+        full_name: profileForm.full_name, email: profileForm.email || null,
+        headline: profileForm.headline || null, profile_summary: profileForm.profile_summary || null,
+        target_roles: (profileForm.target_roles_text || "Applied AI Engineer, Forward Deployed Engineer, Software Engineer").split(",").map(x => x.trim()).filter(Boolean),
+        preferred_countries: (profileForm.preferred_countries_text || "India").split(",").map(x => x.trim()).filter(Boolean),
+        preferred_work_modes: (profileForm.preferred_work_modes_text || "onsite,hybrid,remote").split(",").map(x => x.trim()).filter(Boolean)
+      });
+      localStorage.setItem("careerdemon.candidateId", profile.id);
+      setCandidate(profile); setProfileForm(profile); setShowProfile(false); setEditingProfile(false);
+      await refresh(profile.id);
+    }, "Profile saved");
+  };
+  const filteredJobs = useMemo(() => jobs.filter(j => {
+    const q = searchText.toLowerCase();
+    return (!q || [j.title, j.company_name, j.location, j.description_text].some(v => (v || "").toLowerCase().includes(q))) &&
+      (!filters.country || (j.country || "").toLowerCase().includes(filters.country.toLowerCase())) &&
+      (!filters.work_mode || j.work_mode === filters.work_mode) &&
+      (!filters.role || (j.title || "").toLowerCase().includes(filters.role.toLowerCase()));
+  }), [jobs, searchText, filters]);
+  const matchById = useMemo(() => new Map(matches.map(m => [m.job.id, m])), [matches]);
+  const savedJobIds = useMemo(() => new Set(applications.map(a => a.job.id)), [applications]);
+  const counts = useMemo(() => STATUSES.reduce((o, s) => ({ ...o, [s]: applications.filter(a => a.status === s).length }), {}), [applications]);
+  const pendingMaterials = applications;
+  const activeApps = applications.filter(a => !["rejected", "withdrawn"].includes(a.status)).length;
+
+  const saveJob = (job) => run(async () => {
+    await post("/api/v1/applications", { candidate_id: candidateId, job_id: job.id, status: "saved", application_url: job.canonical_url });
+    await refresh();
+  }, "Job added to your tracker");
+  const updateStatus = (app, status) => run(async () => {
+    await patch(`/api/v1/candidates/${candidateId}/applications/${app.id}`, { status });
+    await refresh();
+  }, "Application status updated");
+  const loadMaterials = async () => {
+    const rows = await Promise.all(applications.map(async a => {
+      const list = await get(`/api/v1/candidates/${candidateId}/applications/${a.id}/materials`);
+      return list.map(item => ({ ...item, application: a }));
+    }));
+    setMaterials(rows.flat());
+  };
+  useEffect(() => { if (candidateId && section === "approvals") loadMaterials().catch(e => setError(e.message)); }, [candidateId, section, applications.length]);
+  const generateAnswer = (app) => run(async () => {
+    const draft = await post(`/api/v1/candidates/${candidateId}/jobs/${app.job.id}/application-answer`, { question: draftQuestion });
+    setDraftAnswer({ app, draft });
+  }, "Answer draft ready for review");
+  const generateMessage = (app) => run(async () => {
+    const draft = await post(`/api/v1/candidates/${candidateId}/jobs/${app.job.id}/recruiter-message`, { channel: "linkedin" });
+    setDraftMessage({ app, draft });
+  }, "Recruiter message ready for review");
+  const approveMaterial = (kind, record) => run(async () => {
+    const path = kind === "answer" ? "application-answer" : "recruiter-message";
+    await post(`/api/v1/candidates/${candidateId}/applications/${record.app.id}/${path}/approve`, { approved: true, draft: record.draft });
+    if (kind === "answer") setDraftAnswer(null); else setDraftMessage(null);
+    await loadMaterials();
+  }, "Approved and saved. Nothing was sent or submitted.");
+
+  if (loading) return <div className="loading-screen"><div className="brand-mark"><Command size={22}/></div><LoaderCircle className="spin" size={22}/><span>Waking up your command centre…</span></div>;
+
+  return <div className="app-shell">
+    <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
+      <div className="brand"><div className="brand-mark"><Command size={21}/></div><div><strong>career<span>daemon</span></strong><small>YOUR JOB SEARCH OS</small></div></div>
+      <div className="workspace-label">WORKSPACE</div>
+      <nav>{NAV.map(item => <button key={item.id} className={section === item.id ? "nav-item active" : "nav-item"} onClick={() => { setSection(item.id); setMobileNav(false); }}><item.icon size={18}/><span>{item.label}</span>{item.id === "approvals" && pendingMaterials.length > 0 && <i>{pendingMaterials.length}</i>}</button>)}</nav>
+      <div className="sidebar-bottom"><div className="local-status"><span className="pulse-dot"/><div><b>Local environment</b><small>Private · localhost only</small></div><ShieldCheck size={17}/></div><button className="profile-mini" onClick={() => { setSection("profile"); setEditingProfile(true); }}><div className="avatar">{initials(candidate?.full_name)}</div><div><b>{candidate?.full_name || "Set up profile"}</b><small>{candidate?.headline || "Candidate workspace"}</small></div><Settings2 size={16}/></button></div>
+    </aside>
+    {mobileNav && <button className="mobile-scrim" onClick={() => setMobileNav(false)} aria-label="Close navigation"/>}
+    <main className="main-area">
+      <header className="topbar"><div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileNav(true)}><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <b>{NAV.find(n => n.id === section)?.label}</b></div></div><div className="topbar-right"><div className="api-pill"><span className="pulse-dot"/>{notice === "Local API connected" ? "API connected" : "Local mode"}</div><button className="icon-button" title="Profile settings" onClick={() => { setSection("profile"); setEditingProfile(true); }}><Settings2 size={18}/></button><div className="avatar avatar-small">{initials(candidate?.full_name)}</div></div></header>
+      <div className="page-content">
+        {error && <div className="alert alert-error"><CircleHelp size={17}/><span>{error}</span><button onClick={() => setError("")}><X size={16}/></button></div>}
+        {notice && notice !== "Local API connected" && <div className="alert alert-success"><CheckCircle2 size={17}/><span>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
+        {!candidate && <SetupPanel onCreate={() => { setProfileForm({ full_name: "", target_roles_text: "Applied AI Engineer, Forward Deployed Engineer, Software Engineer", preferred_countries_text: "India", preferred_work_modes_text: "onsite,hybrid,remote" }); setShowProfile(true); }}/>}
+        {candidate && section === "overview" && <Overview candidate={candidate} applications={applications} counts={counts} activeApps={activeApps} matches={matches} jobs={jobs} onNavigate={setSection} onRefresh={() => run(() => refresh(), "Workspace refreshed")} busy={busy} providers={providers}/>}
+        {candidate && section === "discover" && <Discover jobs={filteredJobs} matches={matchById} savedIds={savedJobIds} searchText={searchText} setSearchText={setSearchText} filters={filters} setFilters={setFilters} onSave={saveJob} busy={busy}/>}
+        {candidate && section === "applications" && <Applications apps={applications} onStatus={updateStatus} onSelect={setSelectedApplication} busy={busy}/>}
+        {candidate && section === "approvals" && <Approvals materials={materials} pending={pendingMaterials} onAnswer={a => { setSelectedApplication(a); setDraftQuestion(""); }} onMessage={generateMessage} onGenerateAnswer={generateAnswer} onApprove={approveMaterial} draftQuestion={draftQuestion} setDraftQuestion={setDraftQuestion} draftAnswer={draftAnswer} draftMessage={draftMessage} busy={busy}/>}
+        {candidate && section === "profile" && <Profile candidate={candidate} editing={editingProfile} setEditing={setEditingProfile} form={profileForm} setForm={setProfileForm} onSave={saveProfile} busy={busy}/>}
+      </div>
+    </main>
+    {showProfile && <div className="modal-backdrop"><form className="modal profile-modal" onSubmit={saveProfile}><div className="modal-heading"><div><span className="eyebrow">LET'S GET STARTED</span><h2>Your candidate profile</h2><p>This is the source of truth for evidence-grounded AI drafts.</p></div><button type="button" className="icon-button" onClick={() => setShowProfile(false)}><X size={18}/></button></div><ProfileFields form={profileForm} setForm={setProfileForm}/><div className="modal-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? "Saving…" : "Save profile"} <ArrowUpRight size={16}/></button></div></form></div>}
+    {selectedApplication && section === "applications" && <ApplicationDetail app={selectedApplication} onClose={() => setSelectedApplication(null)} onStatus={updateStatus} onQuestion={a => { setSection("approvals"); setSelectedApplication(a); setSelectedApplication(a); setDraftQuestion(""); }} onMessage={a => { setSection("approvals"); generateMessage(a); }} busy={busy}/>}
+  </div>;
+}
+
+function SetupPanel({ onCreate }) { return <div className="setup-card"><div className="setup-icon"><Sparkles size={24}/></div><span className="eyebrow">WELCOME TO CAREERDAEMON</span><h1>Your next role,<br/><em>within reach.</em></h1><p>Build a focused job pipeline, discover relevant roles, and prepare application materials with a human in control at every step.</p><button className="primary-button" onClick={onCreate}>Create candidate profile <ArrowUpRight size={17}/></button><div className="setup-foot"><ShieldCheck size={15}/> Your data stays in your local environment.</div></div>; }
+
+function Overview({ candidate, applications, counts, activeApps, matches, jobs, onNavigate, onRefresh, busy, providers }) {
+  const latest = [...applications].sort((a,b) => new Date(b.updated_at)-new Date(a.updated_at)).slice(0,4);
+  const conversion = applications.length ? Math.round((counts.interview + counts.offer) / applications.length * 100) : 0;
+  return <><div className="welcome-row"><div><span className="eyebrow">YOUR COMMAND CENTRE</span><h1>Good to see you, {candidate.full_name.split(" ")[0]} <span className="wave">✳</span></h1><p>Here's the signal from your job search today.</p></div><button className="secondary-button" onClick={onRefresh} disabled={busy}><Activity size={16}/> Refresh data</button></div>
+    <div className="hero-strip"><div className="hero-copy"><div className="hero-tag"><Sparkles size={13}/> YOUR SEARCH, IN FOCUS</div><h2>Make your next move<br/><span>count.</span></h2><p>One place to find the right opportunities and move each one forward.</p><button className="hero-button" onClick={() => onNavigate("discover")}>Explore opportunities <ArrowUpRight size={16}/></button></div><div className="hero-graphic"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core"><Target size={34}/></div><div className="float-card float-top"><span className="float-dot"/><div><b>{matches.length} matches</b><small>Based on your profile</small></div></div><div className="float-card float-bottom"><div className="mini-bars"><i/><i/><i/><i/><i/></div><div><b>{activeApps} active</b><small>Applications in motion</small></div></div></div></div>
+    <div className="stats-grid"><Stat icon={BriefcaseBusiness} label="Total applications" value={applications.length} note="Across your pipeline" tone="violet"/><Stat icon={Clock3} label="In progress" value={activeApps} note="Saved through offer" tone="blue"/><Stat icon={Target} label="Interview + offers" value={counts.interview + counts.offer} note={`${conversion}% pipeline conversion`} tone="green"/><Stat icon={Sparkles} label="Job matches" value={matches.length} note="Ranked for your profile" tone="amber"/></div>
+    <div className="content-grid"><section className="panel"><div className="panel-heading"><div><h3>Application pipeline</h3><p>Where your opportunities stand</p></div><button className="text-button" onClick={() => onNavigate("applications")}>View tracker <ChevronRight size={15}/></button></div><div className="pipeline">{["saved","applied","interview","offer"].map((s,i)=><div className="pipeline-stage" key={s}><div className={`stage-count stage-${s}`}>{counts[s] || 0}</div><div className="stage-label">{s}</div><div className="stage-track"><i style={{width:`${applications.length ? (counts[s] / applications.length)*100 : 0}%`}}/></div></div>)}</div><div className="panel-divider"/><div className="panel-heading compact"><div><h3>Recent activity</h3><p>Your latest application updates</p></div></div>{latest.length ? <div className="activity-list">{latest.map(a=><div className="activity-item" key={a.id}><div className="company-mark">{(a.job.company_name || "?").slice(0,1)}</div><div className="activity-main"><b>{a.job.title}</b><small>{a.job.company_name || "Company"} · Updated {new Date(a.updated_at).toLocaleDateString()}</small></div><StatusPill status={a.status}/></div>)}</div> : <Empty text="Your activity will appear here when you save a job."/>}</section>
+    <section className="panel side-panel"><div className="panel-heading"><div><h3>Recommended next</h3><p>Small steps, steady progress</p></div><Sparkles size={18} className="muted-icon"/></div><div className="next-step"><div className="step-icon step-violet"><Search size={17}/></div><div><b>Explore matched roles</b><p>Review opportunities ranked against your skills.</p><button onClick={() => onNavigate("discover")}>Open discovery <ArrowUpRight size={14}/></button></div></div><div className="next-step"><div className="step-icon step-green"><FileCheck2 size={17}/></div><div><b>Prepare application material</b><p>Draft answers and outreach, then approve before saving.</p><button onClick={() => onNavigate("approvals")}>Go to approvals <ArrowUpRight size={14}/></button></div></div><div className="provider-foot"><span className="pulse-dot"/><span>{providers?.default_provider ? `Inference default: ${providers.default_provider}` : "Local-first workflow"}</span><span className="provider-lock"><ShieldCheck size={14}/> Private</span></div></section></div>
+    <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Human approval stays in control.</b> CareerDaemon prepares material for your review. It never sends recruiter messages or submits applications automatically.</p></div>
+  </>;
+}
+function Stat({icon:Icon,label,value,note,tone}) { return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={18}/></div><div className="stat-value">{value}</div><div className="stat-label">{label}</div><div className="stat-note">{note}</div></div>; }
+function StatusPill({status}) { return <span className={`status-pill status-${status}`}>{status}</span>; }
+function Empty({text}) { return <div className="empty-state"><div><CircleHelp size={19}/></div><p>{text}</p></div>; }
+
+function Discover({jobs,matches,savedIds,searchText,setSearchText,filters,setFilters,onSave,busy}) {
+  return <><div className="page-heading"><div><span className="eyebrow">OPPORTUNITY RADAR</span><h1>Find your next role.</h1><p>Search your local job database and see how each role maps to your profile.</p></div><div className="result-count">{jobs.length} <span>results</span></div></div>
+    <div className="search-panel"><div className="search-input"><Search size={18}/><input value={searchText} onChange={e=>setSearchText(e.target.value)} placeholder="Search title, company, skill or location…"/></div><div className="filter-row"><label><Filter size={15}/> FILTERS</label><input value={filters.country} onChange={e=>setFilters({...filters,country:e.target.value})} placeholder="Country"/><select value={filters.work_mode} onChange={e=>setFilters({...filters,work_mode:e.target.value})}><option value="">Any work mode</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select><input value={filters.role} onChange={e=>setFilters({...filters,role:e.target.value})} placeholder="Role contains…"/><button className="clear-filter" onClick={()=>setFilters(initialFilters)}>Clear</button></div></div>
+    <div className="section-subhead"><h3>Opportunities <span>{jobs.length}</span></h3><span>Sorted by relevance where available</span></div>
+    {jobs.length ? <div className="job-list">{jobs.map(job=><JobCard key={job.id} job={job} match={matches.get(job.id)} saved={savedIds.has(job.id)} onSave={onSave} busy={busy}/>)}</div> : <Empty text="No jobs match these filters. Add jobs through the API or broaden your search."/>}
+  </>;
+}
+function JobCard({job,match,saved,onSave,busy}) { return <article className="job-card"><div className="company-mark large">{(job.company_name||"?").slice(0,1)}</div><div className="job-info"><div className="job-topline"><h3>{job.title}</h3>{match && <span className="match-score"><Sparkles size={13}/>{match.match_score}% fit</span>}</div><p>{job.company_name || "Company not specified"} <span>·</span> {job.location || job.country || "Location not specified"}</p><div className="job-tags">{job.work_mode && <span>{job.work_mode}</span>}{job.employment_type && <span>{job.employment_type}</span>}<span>{job.experience_min_years ?? 0}–{job.experience_max_years ?? "?"} yrs</span>{job.source_name && <span>via {job.source_name}</span>}</div>{match?.reasons?.length>0 && <p className="match-reason">{match.reasons[0]}</p>}</div><div className="job-actions"><a href={job.canonical_url} target="_blank" rel="noreferrer" className="icon-button" title="Open job"><ExternalLink size={17}/></a><button className={saved?"saved-button":"save-button"} disabled={saved||busy} onClick={()=>onSave(job)}>{saved?<><Check size={15}/> Saved</>:<><Plus size={15}/> Track job</>}</button></div></article>; }
+
+function Applications({apps,onStatus,onSelect,busy}) { return <><div className="page-heading"><div><span className="eyebrow">YOUR PIPELINE</span><h1>Applications.</h1><p>Keep every opportunity moving, from saved to offer.</p></div><div className="result-count">{apps.length} <span>tracked</span></div></div><div className="board-grid">{["saved","applied","interview","offer","rejected"].map(status=><section className="board-column" key={status}><div className="board-title"><span className={`board-dot dot-${status}`}/><b>{status}</b><i>{apps.filter(a=>a.status===status).length}</i></div>{apps.filter(a=>a.status===status).map(a=><article className="application-card" key={a.id} onClick={()=>onSelect(a)}><div className="application-company">{a.job.company_name||"Company"}<span>{new Date(a.updated_at).toLocaleDateString()}</span></div><h4>{a.job.title}</h4><p>{a.job.location || a.job.country || "Location not specified"}</p><div className="application-card-foot"><select aria-label="Update application status" value={a.status} onClick={e=>e.stopPropagation()} onChange={e=>onStatus(a,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select><ChevronRight size={15}/></div></article>)}</section>)}</div>{apps.length===0&&<Empty text="Save a job from Discover to start your application pipeline."/>}</>; }
+
+function ApplicationDetail({app,onClose,onStatus,onQuestion,onMessage,busy}) { return <div className="modal-backdrop" onClick={onClose}><div className="modal detail-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">APPLICATION WORKSPACE</span><h2>{app.job.title}</h2><p>{app.job.company_name}</p></div><button className="icon-button" onClick={onClose}><X size={18}/></button></div><div className="detail-row"><span>Status</span><select value={app.status} onChange={e=>onStatus(app,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></div><div className="detail-row"><span>Job link</span><a href={app.job.canonical_url} target="_blank" rel="noreferrer">Open original posting <ExternalLink size={14}/></a></div><div className="detail-actions"><button className="secondary-button" onClick={()=>onQuestion(app)}><FileText size={16}/> Draft application answer</button><button className="secondary-button" onClick={()=>onMessage(app)}><Send size={16}/> Draft recruiter message</button></div><p className="detail-note">AI-generated content is only saved after explicit approval. No message is sent and no application is submitted.</p></div></div>; }
+
+function Approvals({materials,pending,onAnswer,onMessage,onGenerateAnswer,onApprove,draftQuestion,setDraftQuestion,draftAnswer,draftMessage,busy}) {
+  const [answerApp, setAnswerApp] = useState(null);
+  return <><div className="page-heading"><div><span className="eyebrow">HUMAN IN THE LOOP</span><h1>Approval centre.</h1><p>Review the content, verify every claim, then choose what to keep.</p></div><div className="approval-count"><ShieldCheck size={17}/>{materials.length} approved</div></div>
+    {(draftAnswer||draftMessage)&&<div className="review-card"><div className="review-heading"><div><span className="eyebrow">REVIEW BEFORE APPROVAL</span><h3>{draftAnswer?"Application answer":"Recruiter message"}</h3></div><span className="review-status">Check the evidence before approving</span></div><div className="review-content"><b>{draftAnswer?.draft.question || draftMessage?.draft.subject || "LinkedIn outreach"}</b><p>{draftAnswer?.draft.answer || draftMessage?.draft.message}</p><div className="evidence-box"><b>Source evidence to verify</b>{(draftAnswer?.draft.source_evidence || draftMessage?.draft.source_evidence || []).map((e,i)=><span key={i}><CheckCircle2 size={13}/>{e}</span>)}</div><div className="review-actions"><button className="secondary-button" onClick={()=>draftAnswer?onApprove("answer",{...draftAnswer,draft:{...draftAnswer.draft,answer:window.prompt("Edit your answer",draftAnswer.draft.answer)||draftAnswer.draft.answer}}):onApprove("message",{...draftMessage,draft:{...draftMessage.draft,message:window.prompt("Edit your message",draftMessage.draft.message)||draftMessage.draft.message}})} disabled={busy}>Edit & approve</button><button className="primary-button" onClick={()=>onApprove(draftAnswer?"answer":"message",draftAnswer||draftMessage)} disabled={busy}>{busy?"Saving…":"Approve & save"} <Check size={16}/></button></div></div></div>}
+    <div className="approval-workspace"><section className="panel"><div className="panel-heading"><div><h3>Prepare application material</h3><p>Select an application to generate a grounded draft.</p></div><Sparkles size={18} className="muted-icon"/></div>{pending.length?pending.map(a=><div className="approval-app" key={a.id}><div className="company-mark">{(a.job.company_name||"?").slice(0,1)}</div><div><b>{a.job.title}</b><small>{a.job.company_name} · {a.status}</small></div><div className="approval-app-actions"><button onClick={()=>onMessage(a)} disabled={busy}>Message</button><button onClick={()=>{setAnswerApp(a);onAnswer(a);}}>Answer</button></div></div>):<Empty text="No tracked applications yet. Save a role first to prepare materials."/>}
+    {draftQuestion!==undefined&&<div className="question-composer"><label>APPLICATION QUESTION</label><select value={answerApp?.id || ""} onChange={e=>setAnswerApp(pending.find(a=>a.id===e.target.value)||null)}><option value="">Choose an application…</option>{pending.map(a=><option key={a.id} value={a.id}>{a.job.title} · {a.job.company_name}</option>)}</select><textarea value={draftQuestion} onChange={e=>setDraftQuestion(e.target.value)} placeholder="Enter the application question…"/><button className="primary-button" disabled={!draftQuestion.trim()||!answerApp||busy} onClick={()=>onGenerateAnswer(answerApp)}>Generate grounded answer <Sparkles size={15}/></button></div>}</section>
+    <section className="panel"><div className="panel-heading"><div><h3>Approved materials</h3><p>Saved drafts, scoped to each application</p></div><FileCheck2 size={18} className="muted-icon"/></div>{materials.length?materials.map(m=><div className="material-row" key={m.id}><div className="material-icon"><FileText size={17}/></div><div><b>{m.material_type.replace("_"," ")}</b><small>{m.application.job.title} · {new Date(m.approved_at).toLocaleDateString()}</small></div><span className="approved-label"><CheckCircle2 size={13}/> Approved</span></div>):<Empty text="Approved answers and outreach drafts will appear here."/>}</section></div>
+    <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Approval is not submission.</b> Saved material is available to copy and use. CareerDaemon never sends or submits it on your behalf.</p></div>
+  </>;
+}
+
+function Profile({candidate,editing,setEditing,form,setForm,onSave,busy}) { return <><div className="page-heading"><div><span className="eyebrow">YOUR SOURCE OF TRUTH</span><h1>Candidate profile.</h1><p>Keep your skills and preferences current so matching stays relevant.</p></div><button className="primary-button" onClick={()=>setEditing(!editing)}>{editing?"Cancel":"Edit profile"} <Settings2 size={16}/></button></div><form className="profile-layout" onSubmit={onSave}><section className="panel profile-main"><div className="profile-identity"><div className="profile-avatar">{initials(candidate.full_name)}</div><div><h2>{candidate.full_name}</h2><p>{candidate.headline || "Add a professional headline"}</p><span><span className="pulse-dot"/> Profile connected</span></div></div><div className="panel-divider"/>{editing?<ProfileFields form={form} setForm={setForm}/>:<div className="profile-read"><div><label>EMAIL</label><p>{candidate.email || "Not added"}</p></div><div><label>PROFILE SUMMARY</label><p>{candidate.profile_summary || "No summary yet."}</p></div><div><label>TARGET ROLES</label><div className="chip-list">{(candidate.target_roles||[]).map(x=><span key={x}>{x}</span>)}</div></div><div><label>PREFERRED LOCATIONS</label><div className="chip-list">{(candidate.preferred_countries||[]).map(x=><span key={x}>{x}</span>)}</div></div><div><label>WORK MODES</label><div className="chip-list">{(candidate.preferred_work_modes||[]).map(x=><span key={x}>{x}</span>)}</div></div><div><label>SKILLS</label><div className="chip-list">{(candidate.skills||[]).map(x=><span key={x.name}>{x.name}</span>)}</div></div></div>}{editing&&<div className="form-actions"><button type="submit" className="primary-button" disabled={busy}>{busy?"Saving…":"Save changes"} <Check size={16}/></button></div>}</section><section className="panel profile-side"><div className="panel-heading"><div><h3>Profile completeness</h3><p>Evidence quality starts here</p></div><Gauge size={18}/></div><div className="completeness"><div className="completeness-ring"><b>{Math.round([candidate.full_name,candidate.email,candidate.headline,candidate.profile_summary,candidate.master_resume_text,candidate.skills?.length].filter(Boolean).length/6*100)}%</b></div></div><div className="completeness-list">{[["Basic details",!!candidate.full_name&&!!candidate.email],["Professional headline",!!candidate.headline],["Profile summary",!!candidate.profile_summary],["Master resume",!!candidate.master_resume_text],["Skills",!!candidate.skills?.length]].map(([t,ok])=><div key={t}><span>{t}</span>{ok?<CheckCircle2 size={15} className="check-green"/>:<span className="todo-dot"/>}</div>)}</div><p className="profile-side-note"><ShieldCheck size={14}/> AI-generated claims are checked against the facts you provide.</p></section></form></>; }
+
+function ProfileFields({form,setForm}) { const update=(k,v)=>setForm({...form,[k]:v}); return <div className="form-grid"><div className="field"><label>FULL NAME</label><input required value={form.full_name||""} onChange={e=>update("full_name",e.target.value)} placeholder="Your name"/></div><div className="field"><label>EMAIL</label><input type="email" value={form.email||""} onChange={e=>update("email",e.target.value)} placeholder="you@example.com"/></div><div className="field full"><label>PROFESSIONAL HEADLINE</label><input value={form.headline||""} onChange={e=>update("headline",e.target.value)} placeholder="e.g. Applied AI Engineer · Python · Product-minded"/></div><div className="field full"><label>PROFILE SUMMARY</label><textarea value={form.profile_summary||""} onChange={e=>update("profile_summary",e.target.value)} placeholder="Summarise your experience, strengths and what you're looking for…"/></div><div className="field full"><label>TARGET ROLES <small>Comma separated</small></label><input value={form.target_roles_text??(form.target_roles||[]).join(", ")} onChange={e=>update("target_roles_text",e.target.value)} placeholder="Applied AI Engineer, FDE, SDE-1"/></div><div className="field"><label>PREFERRED COUNTRIES</label><input value={form.preferred_countries_text??(form.preferred_countries||[]).join(", ")} onChange={e=>update("preferred_countries_text",e.target.value)} placeholder="India"/></div><div className="field"><label>WORK MODES</label><input value={form.preferred_work_modes_text??(form.preferred_work_modes||[]).join(", ")} onChange={e=>update("preferred_work_modes_text",e.target.value)} placeholder="onsite, hybrid, remote"/></div><div className="field full"><label>MASTER RESUME TEXT <small>Keep the canonical version here; tailored copies are separate.</small></label><textarea className="resume-textarea" value={form.master_resume_text||""} onChange={e=>update("master_resume_text",e.target.value)} placeholder="Paste your master resume text…"/></div></div>; }
+
+export default App;
