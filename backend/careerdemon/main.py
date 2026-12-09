@@ -7,6 +7,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.responses import Response as FileResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -52,6 +53,7 @@ from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
 from careerdemon.services.resume_analysis import ResumeAnalysisError, analyze_resume
 from careerdemon.services.resume_tailoring import ResumeTailoringError, tailor_resume
+from careerdemon.services.resume_pdf import ResumePdfRenderError, render_resume_pdf
 from careerdemon.services.resumes import ResumeParsingError, extract_resume_text
 
 settings = get_settings()
@@ -327,6 +329,38 @@ async def tailor_candidate_resume(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Resume tailoring provider is unavailable.",
         ) from exc
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/jobs/{job_id}/resume-pdf",
+    tags=["resumes"],
+)
+def export_tailored_resume_pdf(
+    candidate_id: UUID,
+    job_id: UUID,
+    draft: ResumeTailoringDraft,
+    session: Annotated[Session, Depends(get_db)],
+) -> FileResponse:
+    """Export a reviewed tailoring draft as a physically verified one-page A4 PDF."""
+    if draft.candidate_id != candidate_id or draft.job_id != job_id:
+        raise HTTPException(status_code=422, detail="Draft does not match the requested candidate and job.")
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    if session.get(JobPosting, job_id) is None:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    try:
+        pdf_bytes = render_resume_pdf(candidate, draft)
+    except ResumePdfRenderError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    filename = f"{candidate.full_name.strip().replace(' ', '_')}_Resume.pdf"
+    return FileResponse(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @app.post(
