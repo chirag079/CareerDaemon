@@ -44,6 +44,7 @@ from careerdemon.schemas.jobs import (
 )
 from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
+from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
@@ -291,6 +292,63 @@ async def analyze_candidate_resume(
         model=model,
         source_text_length=len(candidate.master_resume_text),
     )
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/resume/apply",
+    response_model=CandidateProfileRead,
+    tags=["resumes"],
+)
+def apply_resume_review(
+    candidate_id: UUID,
+    payload: ResumeReviewApplyRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> CandidateProfileRead:
+    """Apply only explicitly reviewed resume fields to the candidate profile."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    approved = payload.model_dump(exclude_unset=True)
+    if "profile_summary" in approved:
+        candidate.profile_summary = approved["profile_summary"]
+
+    if "skills" in approved:
+        existing = {
+            entry.skill.name.casefold(): CandidateSkillInput(
+                name=entry.skill.name,
+                proficiency_level=entry.proficiency_level,
+                years_experience=entry.years_experience,
+            )
+            for entry in candidate.skills
+        }
+        for item in approved["skills"]:
+            key = item.name.casefold()
+            previous = existing.get(key)
+            existing[key] = CandidateSkillInput(
+                name=item.name,
+                proficiency_level=item.proficiency_level
+                if item.proficiency_level is not None
+                else (previous.proficiency_level if previous else None),
+                years_experience=previous.years_experience if previous else None,
+            )
+
+        try:
+            replace_candidate_skills(session, candidate, list(existing.values()))
+        except ValueError as exc:
+            session.rollback()
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(
+            status_code=409, detail="Unable to apply the reviewed resume fields."
+        ) from exc
+
+    saved = get_candidate_with_skills(session, candidate_id)
+    return _candidate_response(saved)
 
 
 @app.put(
