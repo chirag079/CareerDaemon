@@ -12,7 +12,6 @@ from careerdemon.schemas.application_preparation import (
     RecruiterMessageDraft,
     RecruiterMessageRequest,
 )
-from careerdemon.services.cover_letter import CoverLetterError
 from careerdemon.services.resume_tailoring import _source_facts
 
 
