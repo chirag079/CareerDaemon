@@ -72,7 +72,7 @@ async def test_analyze_resume_returns_validated_data_and_model_provenance():
 
 def test_decode_json_accepts_markdown_fences():
     fence = chr(96) * 3
-    decoded = _decode_json(fence + "json\\n{\\"skills\\": []}\\n" + fence)
+    decoded = _decode_json(fence + "json" + chr(10) + '{"skills": []}' + chr(10) + fence)
 
     assert decoded == {"skills": []}
 
