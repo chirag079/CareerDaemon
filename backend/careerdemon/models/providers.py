@@ -22,9 +22,11 @@ class ChatCompletionsProvider:
         api_key: str,
         model: str,
         timeout_seconds: float = 90,
+        use_max_completion_tokens: bool = False,
     ) -> None:
         self.name = name
         self.model = model
+        self.use_max_completion_tokens = use_max_completion_tokens
         self.client = AsyncOpenAI(
             base_url=base_url,
             api_key=api_key,
@@ -38,11 +40,16 @@ class ChatCompletionsProvider:
             messages.append({"role": "system", "content": request.system_prompt})
         messages.append({"role": "user", "content": request.user_prompt})
 
+        token_limit = (
+            {"max_completion_tokens": request.max_output_tokens}
+            if self.use_max_completion_tokens
+            else {"max_tokens": request.max_output_tokens}
+        )
         result = await self.client.chat.completions.create(
             model=self.model,
             messages=messages,
             temperature=request.temperature,
-            max_tokens=request.max_output_tokens,
+            **token_limit,
         )
         choice = result.choices[0] if result.choices else None
         content = choice.message.content if choice and choice.message else None
@@ -169,6 +176,7 @@ def build_providers(settings: Settings) -> dict[str, Any]:
             base_url=settings.groq_base_url,
             api_key=settings.groq_api_key,
             model=settings.groq_model,
+            use_max_completion_tokens=True,
         )
     if settings.openai_api_key:
         providers["openai"] = OpenAIResponsesProvider(
