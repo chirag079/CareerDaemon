@@ -43,7 +43,8 @@ def verify_job_url(job: JobPosting, *, client: httpx.Client | None = None) -> di
         elif code in {404, 410}:
             state, note = "expired", "The source reports that this job URL is no longer available."
         else:
-            state, note = "unknown", f"The source returned HTTP {code}; availability is inconclusive."
+            state = "unknown"
+            note = f"The source returned HTTP {code}; availability is inconclusive."
     except httpx.HTTPError as exc:
         code = None
         state, note = "unknown", f"Could not verify the source URL: {type(exc).__name__}."
