@@ -80,6 +80,48 @@ class JobSource(TimestampMixin, Base):
     jobs: Mapped[list["JobPosting"]] = relationship(back_populates="source")
 
 
+class DiscoverySource(TimestampMixin, Base):
+    """A saved public ATS board configuration for repeatable discovery syncs."""
+
+    __tablename__ = "discovery_sources"
+    __table_args__ = (
+        UniqueConstraint("provider", "board_id", name="uq_discovery_provider_board"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    company_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    board_id: Mapped[str] = mapped_column(String(180), nullable=False)
+    country: Mapped[str | None] = mapped_column(String(120))
+    company_website_url: Mapped[str | None] = mapped_column(String(2048))
+    careers_url: Mapped[str | None] = mapped_column(String(2048))
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_sync_error: Mapped[str | None] = mapped_column(String(120))
+
+
+class RecruiterContact(TimestampMixin, Base):
+    """A contact explicitly published in a job description, with evidence provenance."""
+
+    __tablename__ = "recruiter_contacts"
+    __table_args__ = (
+        UniqueConstraint("job_id", "email", name="uq_recruiter_contact_job_email"),
+        Index("ix_recruiter_contacts_email", "email"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("job_postings.id", ondelete="CASCADE"), nullable=False
+    )
+    contact_name: Mapped[str | None] = mapped_column(String(160))
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    contact_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    confidence: Mapped[str] = mapped_column(String(20), nullable=False)
+    source_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    evidence_excerpt: Mapped[str] = mapped_column(Text, nullable=False)
+    job: Mapped["JobPosting"] = relationship()
+
+
 class Skill(TimestampMixin, Base):
     """A normalized skill vocabulary shared by candidates and job postings."""
 
