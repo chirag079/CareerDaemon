@@ -15,7 +15,7 @@ class GreenhouseConnector(JobSource):
     source_name = "greenhouse"
     API_ROOT = "https://boards-api.greenhouse.io/v1/boards"
 
-    async def fetch_jobs(self, board_id: str, *, limit: int = 100) -> list[JobPosting]:
+    async def fetch_jobs(\n        self, board_id: str, *, limit: int = 100, company_name: str | None = None\n    ) -> list[JobPosting]:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", board_id):
             raise ValueError("Greenhouse board token contains unsupported characters")
         if limit < 1 or limit > 500:
@@ -36,12 +36,12 @@ class GreenhouseConnector(JobSource):
         for item in payload["jobs"][:limit]:
             if not isinstance(item, dict):
                 continue
-            normalized = self._normalize_job(item, board_id)
+            normalized = self._normalize_job(item, board_id, company_name)
             if normalized is not None:
                 jobs.append(normalized)
         return jobs
 
-    def _normalize_job(self, item: dict[str, Any], board_id: str) -> JobPosting | None:
+    def _normalize_job(\n        self, item: dict[str, Any], board_id: str, company_name: str | None\n    ) -> JobPosting | None:
         absolute_url = item.get("absolute_url")
         title = item.get("title")
         if not isinstance(absolute_url, str) or not absolute_url.startswith("https://"):
@@ -56,7 +56,7 @@ class GreenhouseConnector(JobSource):
         return JobPosting(
             external_id=str(external_id) if external_id is not None else None,
             title=title.strip(),
-            company=board_id,
+            company=company_name or board_id,
             description=content,
             source_name=self.source_name,
             source_url=absolute_url,
