@@ -3,7 +3,7 @@
 import sqlite3
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -88,6 +88,15 @@ class BudgetLedger:
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            stale_before = (self._now() - timedelta(minutes=30)).isoformat()
+            connection.execute(
+                """
+                UPDATE model_usage
+                SET status = 'released', settled_at = ?
+                WHERE month = ? AND status = 'reserved' AND created_at < ?
+                """,
+                (self._now().isoformat(), month, stale_before),
+            )
             row = connection.execute(
                 """
                 SELECT COALESCE(SUM(
