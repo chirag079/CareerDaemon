@@ -148,7 +148,7 @@ def read_candidate(
 def update_candidate(
     candidate_id: UUID,
     payload: CandidateProfileUpdate,
-    session: Session = Depends(get_db),
+    session: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfileRead:
     """Update only the profile fields supplied by the caller."""
     candidate = CandidateRepository.get_by_id(session, candidate_id)
@@ -179,7 +179,7 @@ def update_candidate(
 def replace_candidate_skill_list(
     candidate_id: UUID,
     skills: list[CandidateSkillInput],
-    session: Session = Depends(get_db),
+    session: Annotated[Session, Depends(get_db)],
 ) -> CandidateProfileRead:
     """Replace a candidate's skill list while reusing shared skill records."""
     candidate = get_candidate_with_skills(session, candidate_id)
