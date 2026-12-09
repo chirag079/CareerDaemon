@@ -54,6 +54,14 @@ class CoverLetterApprovalRequest(BaseModel):
     draft: CoverLetterDraft
 
 
+class ApplicationPacketApprovalRequest(BaseModel):
+    """Require one explicit approval before saving both packet documents."""
+
+    approved: Literal[True]
+    resume_draft: ResumeTailoringDraft
+    cover_letter_draft: CoverLetterDraft
+
+
 class ApplicationRead(BaseModel):
     """Application tracker item with its associated job and approved resume."""
 
