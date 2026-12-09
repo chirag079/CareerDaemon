@@ -8,6 +8,8 @@ from uuid import UUID
 
 import httpx
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.responses import Response as FileResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -106,6 +108,25 @@ app = FastAPI(
 )
 app.include_router(discovery_router)
 app.include_router(recruiter_intelligence_router)
+
+allowed_browser_origins = tuple(
+    origin.strip() for origin in settings.cors_allowed_origins.split(",") if origin.strip()
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(allowed_browser_origins),
+    allow_methods=["*"],
+    allow_headers=["*"],
+    allow_credentials=False,
+)
+
+@app.middleware("http")
+async def reject_untrusted_browser_origins(request, call_next):
+    """Reject cross-origin browser writes while keeping local CLI/API clients usable."""
+    origin = request.headers.get("origin")
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and origin and origin not in allowed_browser_origins:
+        return JSONResponse(status_code=403, content={"detail": "Untrusted browser origin."})
+    return await call_next(request)
 
 
 @lru_cache
