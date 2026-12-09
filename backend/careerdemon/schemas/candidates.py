@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from careerdemon.schemas.resumes import ResumeEducation, ResumeExperience, ResumeProject
+
 
 class CandidateProfileCreate(BaseModel):
     """Fields required to create a candidate's canonical profile."""
@@ -111,5 +113,8 @@ class CandidateProfileRead(BaseModel):
     preferred_countries: list[str]
     preferred_work_modes: list[str]
     skills: list[CandidateSkillRead] = Field(default_factory=list)
+    experience: list[ResumeExperience] = Field(default_factory=list)
+    education: list[ResumeEducation] = Field(default_factory=list)
+    projects: list[ResumeProject] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
