@@ -161,6 +161,8 @@ def test_generic_company_description_does_not_create_skill_match(db_session):
             response = client.get(f"/api/v1/candidates/{candidate_id}/matches")
             assert response.status_code == 200
             assert response.json()["matches"][0]["matched_skills"] == []
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 def test_candidate_job_matches_return_404_for_unknown_candidate(db_session):
