@@ -12,6 +12,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -144,6 +145,10 @@ class JobPosting(TimestampMixin, Base):
     )
     last_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(40), nullable=False, default="active")
+    verification_status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    verification_http_status: Mapped[int | None] = mapped_column(Integer)
+    verification_note: Mapped[str | None] = mapped_column(Text)
+    verification_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     raw_payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
 
     company: Mapped[Company | None] = relationship(back_populates="jobs")
