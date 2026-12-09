@@ -44,7 +44,7 @@ The current development branch adds:
 - Deterministic annual compensation comparison (currency conversion rates must be supplied by a trusted source).
 - Initial tests and GitHub Actions CI.
 
-The following remain planned: persistent job/application database, migrations, discovery connectors, source verification, candidate profile and matching engine, resume document generation, recruiter intelligence, human-approved application assistance, follow-up tracking, dashboard, scheduling and end-to-end evaluation.
+The following remain planned: persistent profile and match APIs, broader source discovery, source verification, resume document generation, recruiter intelligence, human-approved application assistance, follow-up tracking, dashboard, scheduling and end-to-end evaluation.
 
 ## Local setup (macOS)
 
@@ -53,7 +53,7 @@ The following remain planned: persistent job/application database, migrations, d
 - Python 3.12
 - Git
 - Ollama
-- PostgreSQL (introduced in the persistence phase)
+- Docker Desktop (optional, for the bundled pgvector PostgreSQL service)
 - Node.js LTS (introduced in the frontend phase)
 
 ### Clone and install
@@ -66,6 +66,22 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 cp .env.example .env
+```
+
+### Start PostgreSQL
+
+The repository includes a local pgvector-backed PostgreSQL service:
+
+```bash
+docker compose up -d postgres
+```
+
+Set a private `POSTGRES_PASSWORD` and matching `DATABASE_URL` in `.env` before starting it. If Docker is unavailable, install PostgreSQL 16 and the pgvector extension separately.
+
+Apply the initial schema:
+
+```bash
+alembic upgrade head
 ```
 
 ### Pull local models
@@ -98,6 +114,8 @@ Useful endpoints:
 - `GET /ready`
 - `GET /api/v1/system/models`
 - `GET /api/v1/system/budget`
+- `POST /api/v1/jobs/discover` (configured public Greenhouse/Lever board identifiers)
+- `GET /api/v1/jobs`
 
 ### Run checks
 
