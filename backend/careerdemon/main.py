@@ -45,11 +45,13 @@ from careerdemon.schemas.jobs import (
 from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
+from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
 from careerdemon.services.resume_analysis import ResumeAnalysisError, analyze_resume
+from careerdemon.services.resume_tailoring import ResumeTailoringError, tailor_resume
 from careerdemon.services.resumes import ResumeParsingError, extract_resume_text
 
 settings = get_settings()
@@ -295,6 +297,36 @@ async def analyze_candidate_resume(
         model=model,
         source_text_length=len(candidate.master_resume_text),
     )
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/jobs/{job_id}/resume-tailor",
+    response_model=ResumeTailoringDraft,
+    tags=["resumes"],
+)
+async def tailor_candidate_resume(
+    candidate_id: UUID,
+    job_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+) -> ResumeTailoringDraft:
+    """Generate an evidence-checked, one-page resume draft without saving it."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    job = session.get(JobPosting, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    model_service, _, _ = get_model_runtime()
+    try:
+        return await tailor_resume(model_service, candidate, job)
+    except ResumeTailoringError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Resume tailoring provider is unavailable.",
+        ) from exc
 
 
 @app.post(
