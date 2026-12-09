@@ -491,6 +491,14 @@ def approve_recruiter_message(
     candidate = get_candidate_with_skills(session, candidate_id)
     if candidate is None:
         raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    if (
+        payload.draft.candidate_id != candidate_id
+        or payload.draft.job_id != application.job_posting_id
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="The draft does not belong to this candidate and application job.",
+        )
     try:
         _validate_evidence(candidate, payload.draft.source_evidence)
     except ApplicationPreparationError as exc:
