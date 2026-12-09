@@ -16,7 +16,7 @@ class LeverConnector(JobSource):
     source_name = "lever"
     API_ROOT = "https://api.lever.co/v0/postings"
 
-    async def fetch_jobs(self, board_id: str, *, limit: int = 100) -> list[JobPosting]:
+    async def fetch_jobs(\n        self, board_id: str, *, limit: int = 100, company_name: str | None = None\n    ) -> list[JobPosting]:
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", board_id):
             raise ValueError("Lever site identifier contains unsupported characters")
         if limit < 1 or limit > 500:
@@ -37,12 +37,12 @@ class LeverConnector(JobSource):
         for item in payload[:limit]:
             if not isinstance(item, dict):
                 continue
-            normalized = self._normalize_job(item, board_id)
+            normalized = self._normalize_job(item, board_id, company_name)
             if normalized is not None:
                 jobs.append(normalized)
         return jobs
 
-    def _normalize_job(self, item: dict[str, Any], board_id: str) -> JobPosting | None:
+    def _normalize_job(\n        self, item: dict[str, Any], board_id: str, company_name: str | None\n    ) -> JobPosting | None:
         hosted_url = item.get("hostedUrl")
         title = item.get("text")
         if not isinstance(hosted_url, str) or not hosted_url.startswith("https://"):
@@ -72,7 +72,7 @@ class LeverConnector(JobSource):
         return JobPosting(
             external_id=str(item.get("id")) if item.get("id") is not None else None,
             title=title.strip(),
-            company=board_id,
+            company=company_name or board_id,
             description=description,
             source_name=self.source_name,
             source_url=hosted_url,
