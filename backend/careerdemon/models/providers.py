@@ -112,7 +112,7 @@ class GroqProvider:
                 temperature=0.6,
                 max_completion_tokens=request.max_output_tokens,
                 reasoning_effort=self.reasoning_effort,
-                include_reasoning=False,
+                extra_body={"include_reasoning": False},
             )
         except Exception as exc:
             translated = _translate_provider_error(exc, self.name)
