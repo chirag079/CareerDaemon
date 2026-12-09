@@ -1,9 +1,13 @@
-"""FastAPI application entry point."""
+"""FastAPI application entry point and local system diagnostics."""
+
+from functools import lru_cache
 
 from fastapi import FastAPI
 
 from careerdemon import __version__
 from careerdemon.config import get_settings
+from careerdemon.models.budget import OpenAIBudgetLedger
+from careerdemon.models.gateway import ModelGateway
 
 settings = get_settings()
 
@@ -14,13 +18,43 @@ app = FastAPI(
 )
 
 
+@lru_cache
+def get_model_gateway() -> ModelGateway:
+    """Build the provider gateway once per application process."""
+    return ModelGateway(settings)
+
+
 @app.get("/health", tags=["system"])
 async def health() -> dict[str, str]:
-    """Basic liveness endpoint; does not expose secrets or provider details."""
+    """Liveness endpoint; does not expose secrets or provider details."""
     return {"status": "ok", "service": settings.app_name, "version": __version__}
 
 
 @app.get("/ready", tags=["system"])
 async def ready() -> dict[str, str]:
-    """Initial readiness endpoint. Dependency checks will be added with their adapters."""
-    return {"status": "ready"}
+    """Confirm configuration loaded; external providers are checked separately."""
+    return {"status": "ready", "scope": "application_configuration"}
+
+
+@app.get("/api/v1/system/models", tags=["system"])
+async def model_status() -> dict:
+    """Report configured model providers without making billable calls."""
+    return get_model_gateway().status()
+
+
+@app.get("/api/v1/system/budget", tags=["system"])
+async def model_budget() -> dict:
+    """Return local OpenAI spend/reservation totals and configured budget."""
+    ledger = OpenAIBudgetLedger(settings.usage_ledger_path)
+    summary = ledger.monthly_summary()
+    committed = summary["spent_inr"] + summary["reserved_inr"]
+    return {
+        "provider": "openai",
+        "configured": bool(settings.openai_api_key),
+        **summary,
+        "monthly_budget_inr": settings.openai_monthly_budget_inr,
+        "warning_budget_inr": settings.openai_warning_budget_inr,
+        "remaining_inr": round(max(0, settings.openai_monthly_budget_inr - committed), 4),
+        "currency": "INR",
+        "note": "Local estimate from token usage; provider billing is authoritative.",
+    }
