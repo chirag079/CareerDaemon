@@ -196,6 +196,28 @@ pip install -e ".[dev]"
 ```
 
 
+## Phase 7: durable approval for application materials
+
+Implemented:
+- Application-question answers and recruiter outreach remain drafts until a human explicitly approves them.
+- Approval revalidates every cited fact against the candidate's current approved profile.
+- Approved answers and messages are stored as application materials with timestamps and can be listed later.
+- Material records are scoped to the candidate's existing application and cascade-delete with it.
+- Approval only saves content for review or copying; it never submits an application or sends a recruiter message.
+
+Approve an answer or recruiter message:
+```http
+POST /api/v1/candidates/{candidate_id}/applications/{application_id}/application-answer/approve
+POST /api/v1/candidates/{candidate_id}/applications/{application_id}/recruiter-message/approve
+```
+
+List approved materials:
+```http
+GET /api/v1/candidates/{candidate_id}/applications/{application_id}/materials
+```
+
+Apply the new `0003_application_materials` Alembic migration with `alembic upgrade head`.
+
 ## Safety and reliability
 
 CareerDaemon is an assistant, not a guaranteed autonomous application system. Source access depends on each site's terms and available interfaces. Login-gated or CAPTCHA-protected steps are handed back to the user. Application submission stays approval-gated.
