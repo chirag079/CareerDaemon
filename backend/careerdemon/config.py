@@ -47,7 +47,7 @@ class Settings(BaseSettings):
     model_retry_base_seconds: float = Field(default=1.0, gt=0, le=30)
     model_request_timeout_seconds: float = Field(default=90, gt=0, le=600)
 
-    app_timezone: str = "Asia/Kathmandu"
+    app_timezone: str = "Asia/Kolkata"
     morning_search_time: str = "08:00"
     evening_search_time: str = "18:00"
 
