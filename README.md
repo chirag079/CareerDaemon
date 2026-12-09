@@ -88,7 +88,7 @@ For isolated database tests, the test suite uses in-memory SQLite. It does not c
 - Python 3.12
 - Git
 - Ollama
-- PostgreSQL 16+ (introduced in a later phase)
+- PostgreSQL 15+
 - Node.js LTS (introduced with the frontend)
 
 ### 2. Clone and install
