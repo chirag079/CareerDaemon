@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from careerdemon.database.models import Application
+from careerdemon.database.models import Application, JobPosting
 
 
 class ApplicationRepository:
@@ -17,8 +17,8 @@ class ApplicationRepository:
         statement = (
             select(Application)
             .options(
-                selectinload(Application.job).selectinload("company"),
-                selectinload(Application.job).selectinload("source"),
+                selectinload(Application.job).selectinload(JobPosting.company),
+                selectinload(Application.job).selectinload(JobPosting.source),
             )
             .where(Application.id == application_id)
         )
