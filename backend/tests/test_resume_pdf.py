@@ -1,11 +1,11 @@
 """Tests for physical A4 PDF rendering and page-count enforcement."""
 
+from io import BytesIO
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from pypdf import PdfReader
-from io import BytesIO
 
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
 from careerdemon.services.resume_pdf import ResumePdfRenderError, render_resume_pdf

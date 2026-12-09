@@ -52,8 +52,8 @@ from careerdemon.services.candidates import get_candidate_with_skills, replace_c
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
 from careerdemon.services.resume_analysis import ResumeAnalysisError, analyze_resume
-from careerdemon.services.resume_tailoring import ResumeTailoringError, tailor_resume
 from careerdemon.services.resume_pdf import ResumePdfRenderError, render_resume_pdf
+from careerdemon.services.resume_tailoring import ResumeTailoringError, tailor_resume
 from careerdemon.services.resumes import ResumeParsingError, extract_resume_text
 
 settings = get_settings()
@@ -343,7 +343,10 @@ def export_tailored_resume_pdf(
 ) -> FileResponse:
     """Export a reviewed tailoring draft as a physically verified one-page A4 PDF."""
     if draft.candidate_id != candidate_id or draft.job_id != job_id:
-        raise HTTPException(status_code=422, detail="Draft does not match the requested candidate and job.")
+        raise HTTPException(
+            status_code=422,
+            detail="Draft does not match the requested candidate and job.",
+        )
     candidate = get_candidate_with_skills(session, candidate_id)
     if candidate is None:
         raise HTTPException(status_code=404, detail="Candidate profile not found.")
