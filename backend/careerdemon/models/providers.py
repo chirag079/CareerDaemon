@@ -55,11 +55,18 @@ class OllamaProvider:
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         try:
+            # GPT-OSS on Groq recommends placing instructions in the user message.
+            prompt_parts = []
+            if request.system_prompt:
+                prompt_parts.append(f"Instructions:\n{request.system_prompt}")
+            prompt_parts.append(f"Task:\n{request.user_prompt}")
             result = await self.client.chat.completions.create(
                 model=self.model,
-                messages=_chat_messages(request),
-                temperature=request.temperature,
-                max_tokens=request.max_output_tokens,
+                messages=[{"role": "user", "content": "\n\n".join(prompt_parts)}],
+                temperature=0.6,
+                max_completion_tokens=request.max_output_tokens,
+                reasoning_effort=self.reasoning_effort,
+                include_reasoning=False,
             )
         except Exception as exc:
             translated = _translate_provider_error(exc, self.name)
@@ -91,6 +98,7 @@ class GroqProvider:
         if not settings.groq_api_key:
             raise ValueError("GROQ_API_KEY is required to initialize GroqProvider.")
         self.model = settings.groq_model
+        self.reasoning_effort = settings.groq_reasoning_effort
         self.client = AsyncOpenAI(
             base_url=settings.groq_base_url,
             api_key=settings.groq_api_key,
