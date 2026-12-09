@@ -1,6 +1,7 @@
 """Unit tests for public ATS board adapters."""
 
 import httpx
+
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 
 

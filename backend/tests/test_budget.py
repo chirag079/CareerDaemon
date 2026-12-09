@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+
 from careerdemon.models.budget import BudgetLedger
 from careerdemon.models.errors import BudgetExceededError
 

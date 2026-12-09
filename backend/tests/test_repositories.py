@@ -1,4 +1,5 @@
 import pytest
+
 from careerdemon.database.models import CandidateProfile, JobPosting
 from careerdemon.repositories.applications import ApplicationRepository
 from careerdemon.repositories.candidates import CandidateRepository

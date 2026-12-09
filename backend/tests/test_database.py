@@ -1,6 +1,9 @@
 from uuid import UUID
 
 import pytest
+from sqlalchemy import inspect
+from sqlalchemy.exc import IntegrityError
+
 from careerdemon.database.base import Base
 from careerdemon.database.models import (
     Application,
@@ -13,8 +16,6 @@ from careerdemon.database.models import (
     Skill,
 )
 from careerdemon.database.session import create_database_engine
-from sqlalchemy import inspect
-from sqlalchemy.exc import IntegrityError
 
 
 def test_all_expected_tables_are_registered():

@@ -3,6 +3,9 @@
 from io import BytesIO
 
 import pytest
+from docx import Document
+from fastapi.testclient import TestClient
+
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.services.resumes import (
@@ -10,8 +13,6 @@ from careerdemon.services.resumes import (
     ResumeParsingError,
     extract_resume_text,
 )
-from docx import Document
-from fastapi.testclient import TestClient
 
 
 def _docx_bytes() -> bytes:

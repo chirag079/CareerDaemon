@@ -1,4 +1,5 @@
 import pytest
+
 from careerdemon.config import Settings
 from careerdemon.models.contracts import ModelRequest, ModelResponse, TaskType
 from careerdemon.models.errors import TransientProviderError

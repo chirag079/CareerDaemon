@@ -1,7 +1,8 @@
 from alembic import command
 from alembic.config import Config
-from careerdemon.config import get_settings
 from sqlalchemy import create_engine, inspect
+
+from careerdemon.config import get_settings
 
 
 def test_initial_alembic_migration_creates_expected_schema(tmp_path, monkeypatch):

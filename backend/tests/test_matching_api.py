@@ -1,8 +1,9 @@
 """Tests for deterministic candidate-to-job matching."""
 
+from fastapi.testclient import TestClient
+
 from careerdemon.database.session import get_db
 from careerdemon.main import app
-from fastapi.testclient import TestClient
 
 
 def test_candidate_job_matches_include_score_and_explanations(db_session):

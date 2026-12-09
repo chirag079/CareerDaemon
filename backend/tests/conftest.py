@@ -1,6 +1,7 @@
 """Shared test fixtures for isolated database tests."""
 
 import pytest
+
 from careerdemon.database.base import Base
 from careerdemon.database.session import create_database_engine, get_session_factory
 
