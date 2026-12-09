@@ -72,6 +72,20 @@ def test_candidate_profile_crud_and_skill_replacement(db_session):
             )
             assert python_skill["proficiency_level"] == "advanced"
 
+            reduced_skills = client.put(
+                f"/api/v1/candidates/{candidate_id}/skills",
+                json=[{"name": "Python", "proficiency_level": "advanced"}],
+            )
+            assert reduced_skills.status_code == 200
+            assert [item["name"] for item in reduced_skills.json()["skills"]] == ["Python"]
+
+            cleared_skills = client.put(
+                f"/api/v1/candidates/{candidate_id}/skills",
+                json=[],
+            )
+            assert cleared_skills.status_code == 200
+            assert cleared_skills.json()["skills"] == []
+
             updated = client.patch(
                 f"/api/v1/candidates/{candidate_id}",
                 json={
@@ -82,7 +96,7 @@ def test_candidate_profile_crud_and_skill_replacement(db_session):
             assert updated.status_code == 200
             assert updated.json()["headline"] == "Entry-level Applied AI Engineer"
             assert updated.json()["preferred_work_modes"] == ["remote"]
-            assert len(updated.json()["skills"]) == 2
+            assert updated.json()["skills"] == []
 
             fetched = client.get(f"/api/v1/candidates/{candidate_id}")
             assert fetched.status_code == 200
