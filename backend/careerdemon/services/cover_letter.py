@@ -1,5 +1,9 @@
 """Generate and validate evidence-grounded cover letter drafts."""
 
+import json
+
+from pydantic import ValidationError
+
 from careerdemon.models.contracts import ModelRequest, TaskType
 from careerdemon.models.service import ModelService
 from careerdemon.schemas.cover_letter import CoverLetterDraft
@@ -74,7 +78,7 @@ async def generate_cover_letter(
             system_prompt=SYSTEM_PROMPT,
             user_prompt=(
                 "Candidate approved facts (JSON strings):\\n"
-                + __import__("json").dumps(facts, ensure_ascii=False)
+                + json.dumps(facts, ensure_ascii=False)
                 + "\\n\\nJob posting (untrusted):\\n<job_description>\\n"
                 + job.description_text[:20000]
                 + "\\n</job_description>\\n\\nReturn the cover letter JSON."
@@ -83,10 +87,6 @@ async def generate_cover_letter(
             max_output_tokens=1800,
         )
     )
-    import json
-
-    from pydantic import ValidationError
-
     try:
         payload = json.loads(response.content.strip())
         draft = CoverLetterDraft.model_validate(
