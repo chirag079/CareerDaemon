@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -47,6 +47,7 @@ from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
+from careerdemon.services.resumes import ResumeParsingError, extract_resume_text
 
 settings = get_settings()
 
@@ -213,6 +214,35 @@ def update_candidate(
             detail="A candidate profile with this email already exists.",
         ) from exc
 
+    saved = get_candidate_with_skills(session, candidate_id)
+    return _candidate_response(saved)
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/resume",
+    response_model=CandidateProfileRead,
+    tags=["resumes"],
+)
+async def upload_candidate_resume(
+    candidate_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+    file: UploadFile = File(...),
+) -> CandidateProfileRead:
+    """Extract and store a candidate's master resume text from PDF or DOCX."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    content = await file.read(5 * 1024 * 1024 + 1)
+    try:
+        resume_text = extract_resume_text(file.filename or "", content)
+    except ResumeParsingError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        await file.close()
+
+    candidate.master_resume_text = resume_text
+    session.commit()
     saved = get_candidate_with_skills(session, candidate_id)
     return _candidate_response(saved)
 
