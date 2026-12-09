@@ -14,7 +14,9 @@ def test_ashby_adapter_maps_public_job_payload():
         }]}
     )))
     try:
-        jobs = fetch_ashby_jobs(company_name="Acme", board_id="acme", country="India", client=client)
+        jobs = fetch_ashby_jobs(
+            company_name="Acme", board_id="acme", country="India", client=client
+        )
     finally:
         client.close()
     assert len(jobs) == 1
