@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     groq_api_key: str | None = None
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "openai/gpt-oss-120b"
+    groq_reasoning_effort: str = "medium"
     openai_api_key: str | None = None
     openai_model: str = "gpt-6-luna"
 
@@ -56,6 +57,13 @@ class Settings(BaseSettings):
     india_work_modes: str = "onsite,hybrid,remote"
     max_jobs_per_run: int = Field(default=80, ge=1, le=500)
     require_human_approval: bool = True
+
+    @field_validator("groq_reasoning_effort")
+    @classmethod
+    def validate_groq_reasoning_effort(cls, value: str) -> str:
+        if value not in {"low", "medium", "high"}:
+            raise ValueError("Groq GPT-OSS reasoning effort must be low, medium, or high")
+        return value
 
     @field_validator("app_timezone")
     @classmethod
