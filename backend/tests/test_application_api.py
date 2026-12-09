@@ -12,6 +12,7 @@ def _create_candidate_and_job(client: TestClient) -> tuple[str, str]:
         json={
             "full_name": "Application Candidate",
             "target_roles": ["Applied AI Engineer"],
+            "profile_summary": "Built Python APIs for student projects.",
         },
     )
     assert candidate_response.status_code == 201
@@ -128,5 +129,123 @@ def test_application_endpoints_validate_candidate_and_job(db_session):
                 "/api/v1/candidates/00000000-0000-0000-0000-000000000001/applications"
             )
             assert missing_profile.status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+
+def _resume_draft_payload(candidate_id: str, job_id: str) -> dict:
+    return {
+        "candidate_id": candidate_id,
+        "job_id": job_id,
+        "job_title": "Applied AI Engineer",
+        "headline": "Applied AI Engineer",
+        "summary": "Built Python APIs for student projects.",
+        "skills_to_highlight": ["Python"],
+        "experience_bullets": [
+            {
+                "section": "experience",
+                "text": "Built Python APIs for student projects.",
+                "source_evidence": "Built Python APIs for student projects.",
+            }
+        ],
+        "project_bullets": [],
+        "missing_evidence": [],
+        "keyword_gaps": [],
+        "estimated_word_count": 10,
+        "provider": "test",
+        "model": "test-model",
+        "requires_human_approval": True,
+    }
+
+
+def test_approved_resume_is_saved_to_application_without_changing_master_resume(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            saved = client.post(
+                "/api/v1/applications",
+                json={"candidate_id": candidate_id, "job_id": job_id},
+            )
+            assert saved.status_code == 201
+            application_id = saved.json()["id"]
+
+            approved = client.post(
+                f"/api/v1/candidates/{candidate_id}/applications/{application_id}/resume/approve",
+                json={
+                    "approved": True,
+                    "draft": _resume_draft_payload(candidate_id, job_id),
+                },
+            )
+            assert approved.status_code == 200
+            resume_text = approved.json()["tailored_resume_text"]
+            assert "PROFESSIONAL SUMMARY" in resume_text
+            assert "Built Python APIs for student projects." in resume_text
+            assert approved.json()["status"] == "saved"
+
+            listed = client.get(f"/api/v1/candidates/{candidate_id}/applications")
+            assert listed.status_code == 200
+            assert listed.json()[0]["tailored_resume_text"] == resume_text
+
+            profile = client.get(f"/api/v1/candidates/{candidate_id}")
+            assert profile.status_code == 200
+            assert profile.json()["master_resume_text"] is None
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_resume_approval_requires_explicit_true_confirmation(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            saved = client.post(
+                "/api/v1/applications",
+                json={"candidate_id": candidate_id, "job_id": job_id},
+            )
+            application_id = saved.json()["id"]
+
+            response = client.post(
+                f"/api/v1/candidates/{candidate_id}/applications/{application_id}/resume/approve",
+                json={
+                    "approved": False,
+                    "draft": _resume_draft_payload(candidate_id, job_id),
+                },
+            )
+            assert response.status_code == 422
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_resume_approval_rejects_draft_for_another_job(db_session):
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        with TestClient(app) as client:
+            candidate_id, job_id = _create_candidate_and_job(client)
+            saved = client.post(
+                "/api/v1/applications",
+                json={"candidate_id": candidate_id, "job_id": job_id},
+            )
+            application_id = saved.json()["id"]
+            other_job_id = "00000000-0000-0000-0000-000000000099"
+
+            response = client.post(
+                f"/api/v1/candidates/{candidate_id}/applications/{application_id}/resume/approve",
+                json={
+                    "approved": True,
+                    "draft": _resume_draft_payload(candidate_id, other_job_id),
+                },
+            )
+            assert response.status_code == 422
     finally:
         app.dependency_overrides.pop(get_db, None)
