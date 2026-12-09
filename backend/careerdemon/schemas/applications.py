@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, HttpUrl
 
 from careerdemon.schemas.jobs import JobPostingRead
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
+from careerdemon.schemas.cover_letter import CoverLetterDraft
 
 ApplicationStatus = Literal[
     "saved",
@@ -46,6 +47,13 @@ class ResumeApprovalRequest(BaseModel):
     draft: ResumeTailoringDraft
 
 
+class CoverLetterApprovalRequest(BaseModel):
+    """Require explicit human confirmation before saving a cover letter."""
+
+    approved: Literal[True]
+    draft: CoverLetterDraft
+
+
 class ApplicationRead(BaseModel):
     """Application tracker item with its associated job and approved resume."""
 
@@ -55,6 +63,7 @@ class ApplicationRead(BaseModel):
     application_url: str | None
     notes: str | None
     tailored_resume_text: str | None
+    cover_letter_text: str | None
     applied_at: datetime | None
     created_at: datetime
     updated_at: datetime
