@@ -1,11 +1,11 @@
 """API tests for syncing public Greenhouse and Lever job boards."""
 
 import httpx
-from fastapi.testclient import TestClient
 
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.schemas.jobs import JobIngestRequest
+from fastapi.testclient import TestClient
 
 
 def _ingest_request(source_type="greenhouse"):
