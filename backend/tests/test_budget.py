@@ -1,5 +1,4 @@
 import pytest
-
 from careerdemon.models.budget import (
     BudgetExceededError,
     OpenAIBudgetLedger,
