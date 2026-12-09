@@ -4,7 +4,6 @@ import json
 
 import pytest
 
-
 FACT = "Built Python APIs for student projects."
 
 
