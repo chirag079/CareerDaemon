@@ -1,7 +1,6 @@
 """Multi-source public ATS discovery and link verification endpoints."""
 from collections.abc import Callable
 from typing import Annotated
-from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,9 +10,12 @@ from sqlalchemy.orm import Session
 from careerdemon.database.models import JobPosting
 from careerdemon.database.session import get_db
 from careerdemon.schemas.discovery import (
-    JobDiscoverySyncRequest, JobDiscoverySyncResult,
-    JobVerificationBatchRequest, JobVerificationBatchResult,
-    JobVerificationResult, SourceSyncOutcome,
+    JobDiscoverySyncRequest,
+    JobDiscoverySyncResult,
+    JobVerificationBatchRequest,
+    JobVerificationBatchResult,
+    JobVerificationResult,
+    SourceSyncOutcome,
 )
 from careerdemon.services.ashby import fetch_ashby_jobs
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
@@ -43,7 +45,9 @@ def sync_discovery_sources(
             kwargs = {
                 "company_name": source.company_name,
                 "country": source.country,
-                "company_website_url": str(source.company_website_url) if source.company_website_url else None,
+                "company_website_url": (
+                    str(source.company_website_url) if source.company_website_url else None
+                ),
                 "careers_url": str(source.careers_url) if source.careers_url else None,
             }
             identifier = (
