@@ -98,7 +98,10 @@ async def test_linkedin_recruiter_message_has_no_subject_and_requires_evidence(c
     model = FakeModelService(
         {
             "subject": None,
-            "message": "Hello, I have built Python APIs for student projects and am interested in this role.",
+            "message": (
+                "Hello, I have built Python APIs for student projects "
+                "and am interested in this role."
+            ),
             "source_evidence": [FACT],
         }
     )
