@@ -1,50 +1,62 @@
 # CareerDaemon
 
-A local-first AI job-hunting command centre. CareerDaemon discovers and verifies entry-level opportunities, ranks them by fresher compensation and profile fit, prepares tailored application materials, and tracks human-approved applications.
+A local-first AI job-hunting command centre. CareerDaemon discovers and verifies entry-level opportunities, ranks disclosed compensation, compares vacancies against a candidate profile, prepares tailored application materials, and tracks human-approved applications.
 
 ## Product principles
 
 - Local inference first; hosted models are used selectively.
 - Every opportunity retains its original source URL and verification evidence.
-- Salary estimates are clearly distinguished from disclosed compensation.
+- Disclosed compensation is kept separate from estimates; missing salary is never invented.
 - Resume facts must be grounded in the user's immutable master profile.
 - No duplicate applications.
 - Human approval is required before submitting an application.
 - No CAPTCHA bypass, unauthorized scraping, credential sharing, or evasion of site access controls.
 - API keys and personal documents never belong in Git.
 
-## Initial architecture
+## Architecture
 
-| Area | Initial choice |
+| Area | Selection |
 |---|---|
 | API | FastAPI |
-| Orchestration | LangGraph (introduced in workflow phase) |
+| Orchestration | LangGraph (workflow phase) |
 | Local LLM | Ollama, Qwen3 8B |
-| Hosted reasoning | Groq GPT-OSS-120B |
-| Critical review | OpenAI API, selectively and behind budget guard |
+| Hosted reasoning | Groq, GPT-OSS-120B |
+| Critical review | OpenAI Responses API, GPT-6 Luna |
+| Higher-reasoning escalation | OpenAI GPT-6.1 Terra |
 | Embeddings | Ollama Nomic Embed Text |
-| Database | PostgreSQL + pgvector |
+| Database | PostgreSQL + pgvector (persistence phase) |
 | Browser assistance | Playwright, permitted workflows only |
-| Frontend | React + Vite (later phase) |
-| Scheduling | macOS launchd (later phase) |
+| Frontend | React + Vite (dashboard phase) |
+| Scheduling | macOS launchd (scheduler phase) |
 
-Provider model identifiers, availability, and pricing can change. Configure the exact model names supported by your account in `.env`; do not assume a ChatGPT subscription is an API entitlement.
+OpenAI's current standard API pricing is configurable in `.env`; defaults are set for GPT-6 Luna ($0.10/M input, $0.50/M output) and GPT-6.1 Terra ($1/M input, $5/M output). The application uses a persistent SQLite reservation ledger to enforce the configured monthly INR budget before making paid requests. Provider billing remains authoritative. See the [official OpenAI pricing page](https://developers.openai.com/api/docs/pricing).
+
+Groq's GPT-OSS-120B adapter uses the current `max_completion_tokens` parameter. Provider model identifiers and rate limits can change; verify them against provider documentation before setup.
 
 ## Repository status
 
-This first commit establishes the safe project foundation and configuration contracts. The discovery connectors, persistent database, model adapters, orchestration graph, frontend, and scheduled runs will be implemented and tested incrementally.
+The current development branch adds:
+- Typed application settings and environment validation.
+- Ollama, Groq and OpenAI provider adapters.
+- Task-based routing with provider fallback.
+- Persistent OpenAI monthly budget reservations and spend tracking.
+- Validated job and salary schemas.
+- Deterministic annual compensation comparison (currency conversion rates must be supplied by a trusted source).
+- Initial tests and GitHub Actions CI.
+
+The following remain planned: persistent job/application database, migrations, discovery connectors, source verification, candidate profile and matching engine, resume document generation, recruiter intelligence, human-approved application assistance, follow-up tracking, dashboard, scheduling and end-to-end evaluation.
 
 ## Local setup (macOS)
 
-### 1. Prerequisites
+### Prerequisites
 
 - Python 3.12
 - Git
 - Ollama
-- PostgreSQL 16+ (local Homebrew install or Docker)
-- Node.js LTS (when the frontend is introduced)
+- PostgreSQL (introduced in the persistence phase)
+- Node.js LTS (introduced in the frontend phase)
 
-### 2. Create the environment
+### Clone and install
 
 ```bash
 git clone https://github.com/chirag079/CareerDaemon.git
@@ -52,11 +64,11 @@ cd CareerDaemon
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
+pip install -e ".[dev]"
+cp .env.example .env
 ```
 
-Install the backend dependencies after the backend package manifest is added in the next implementation step.
-
-### 3. Configure local models
+### Pull local models
 
 ```bash
 ollama pull qwen3:8b
@@ -66,13 +78,33 @@ ollama serve
 
 The 8B model is the starting point for a 16 GB unified-memory Mac. Avoid loading multiple large models concurrently.
 
-### 4. Configure secrets
+### Configure optional hosted providers
+
+Edit `.env` locally:
+- `GROQ_API_KEY` enables Groq fallback.
+- `OPENAI_API_KEY` enables paid critical review.
+- `OPENAI_MONTHLY_BUDGET_INR` sets the application-level monthly cap.
+
+Never commit `.env`, real credentials, browser cookies, or personal resume files.
+
+### Run the API
 
 ```bash
-cp .env.example .env
+uvicorn careerdemon.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Edit `.env` locally. Keep real API keys out of commits, screenshots, logs, and issue descriptions.
+Useful endpoints:
+- `GET /health`
+- `GET /ready`
+- `GET /api/v1/system/models`
+- `GET /api/v1/system/budget`
+
+### Run checks
+
+```bash
+ruff check backend
+pytest -q
+```
 
 ## Target job preferences
 
@@ -87,6 +119,4 @@ These are configurable preferences, not hard-coded eligibility guarantees.
 
 CareerDaemon is an assistant, not a guaranteed autonomous application system. Source access depends on each site's terms and available interfaces. Login-gated or CAPTCHA-protected steps are handed back to the user. Application submission stays approval-gated.
 
-## Development
-
-Each phase should add tests and update this README. Do not enable twice-daily scheduling until discovery, deduplication, verification, and failure recovery are tested.
+A local schedule only runs while the Mac is awake and connected. Missed runs should be caught up after the machine wakes; exact-time execution while powered off is not possible.
