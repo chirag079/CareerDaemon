@@ -54,8 +54,10 @@ def test_application_answer_requires_explicit_approval_and_is_persisted(db_sessi
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app) as client:
-            candidate_id, _, application_id = _candidate_job_and_application(client)
+            candidate_id, job_id, application_id = _candidate_job_and_application(client)
             draft = {
+                "candidate_id": candidate_id,
+                "job_id": job_id,
                 "question": "Describe your relevant experience.",
                 "answer": "I have built Python APIs for student projects.",
                 "source_evidence": ["Built Python APIs for student projects."],
@@ -99,6 +101,8 @@ def test_recruiter_message_approval_revalidates_profile_evidence(db_session):
                 "/recruiter-message/approve"
             )
             draft = {
+                "candidate_id": candidate_id,
+                "job_id": job_id,
                 "channel": "linkedin",
                 "subject": None,
                 "message": "I led a team of 20 engineers and would love to connect.",
