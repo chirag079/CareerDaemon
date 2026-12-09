@@ -1,7 +1,7 @@
 """FastAPI application entry point."""
 
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache
 from typing import Annotated, Any
 from uuid import UUID
@@ -801,7 +801,7 @@ def save_application(
                 from_status=None,
                 to_status=application.status,
                 note="Application added to tracker.",
-                changed_at=datetime.now(timezone.utc),
+                changed_at=datetime.now(UTC),
             )
         )
         session.commit()
@@ -895,7 +895,7 @@ def update_candidate_application(
                 from_status=previous_status,
                 to_status=application.status,
                 note=changes.get("notes"),
-                changed_at=datetime.now(timezone.utc),
+                changed_at=datetime.now(UTC),
             )
         )
     session.commit()
