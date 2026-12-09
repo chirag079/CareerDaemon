@@ -226,7 +226,7 @@ def update_candidate(
 async def upload_candidate_resume(
     candidate_id: UUID,
     session: Annotated[Session, Depends(get_db)],
-    file: UploadFile = File(...),
+    file: Annotated[UploadFile, File()],
 ) -> CandidateProfileRead:
     """Extract and store a candidate's master resume text from PDF or DOCX."""
     candidate = get_candidate_with_skills(session, candidate_id)
