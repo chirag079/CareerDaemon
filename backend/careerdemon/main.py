@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 
 from careerdemon import __version__
 from careerdemon.config import Settings, get_settings
+from careerdemon.database.health import check_database_connection
 from careerdemon.models.budget import BudgetLedger
 from careerdemon.models.contracts import ModelRequest, ModelResponse
 from careerdemon.models.providers import build_providers
@@ -47,6 +48,15 @@ async def health() -> dict[str, str]:
 async def ready() -> dict[str, str]:
     """Report that the API process is ready; external providers are checked separately."""
     return {"status": "ready"}
+
+
+@app.get("/api/v1/system/database", tags=["system"])
+async def database_status() -> dict[str, Any]:
+    """Check PostgreSQL connectivity without exposing connection credentials."""
+    connected, error_type = check_database_connection()
+    if connected:
+        return {"status": "connected", "database": "postgresql"}
+    return {"status": "unavailable", "error_type": error_type}
 
 
 @app.get("/api/v1/system/providers", tags=["system"])
