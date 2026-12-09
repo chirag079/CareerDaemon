@@ -225,3 +225,42 @@ CareerDaemon is an assistant, not a guaranteed autonomous application system. So
 ## Development
 
 Each phase should add tests and update this README. Do not enable twice-daily scheduling until discovery, deduplication, verification, and failure recovery are tested.
+
+
+## Phase 8: local React dashboard
+
+The React + Vite frontend lives in `frontend/` and connects to the existing FastAPI API through a Vite development proxy.
+
+### Start locally
+
+Terminal 1 — start the backend from the repository root:
+
+```bash
+uv run uvicorn careerdemon.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload
+```
+
+Terminal 2 — start the frontend:
+
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The Vite proxy forwards `/api`, `/health`, and `/ready` to `http://127.0.0.1:8000`. Keep both services bound to localhost.
+
+### Frontend capabilities
+
+- Overview dashboard with application pipeline counts, recent activity, and match totals.
+- Job discovery with keyword, country, work-mode, and role filters; match scores and reasons are shown when available.
+- Application tracker with status updates across saved, applied, interview, offer, rejected, and withdrawn.
+- Candidate profile editor for identity, summary, target roles, location/work-mode preferences, and master resume text.
+- Approval centre for generating application answers and recruiter outreach, reviewing cited evidence, editing drafts, and explicitly saving approved material.
+- Approved materials are listed against their application. The UI does not send recruiter messages or submit applications.
+
+The candidate ID is stored in browser local storage for this local workspace. Clearing that key returns the app to first-time profile setup.
+
+### Security boundary
+
+This frontend is intended for local development only. The current API does not authenticate users. Do not expose the backend or frontend to a public network or deploy them publicly until authentication, authorization, CSRF protections where applicable, and production CORS/origin policy are implemented and reviewed.
