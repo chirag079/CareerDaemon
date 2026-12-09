@@ -56,7 +56,8 @@ def _decode_json(content: str) -> dict:
     value = content.strip()
     if value.startswith("```"):
         lines = value.splitlines()
-        value = "\n".join(lines[1:-1] if len(lines) > 1 and lines[-1].strip() == "```" else lines[1:])
+        closing = lines[-1].strip() == "```" if len(lines) > 1 else False
+        value = "\n".join(lines[1:-1] if closing else lines[1:])
     try:
         payload = json.loads(value)
     except json.JSONDecodeError as exc:
@@ -73,7 +74,9 @@ async def generate_application_answer(
     if not facts:
         raise ApplicationPreparationError("Add reviewed profile facts before drafting an answer.")
     if not job.description_text:
-        raise ApplicationPreparationError("This job has no description to provide application context.")
+        raise ApplicationPreparationError(
+            "This job has no description to provide application context."
+        )
     response = await model_service.generate(
         ModelRequest(
             task=TaskType.APPLICATION_ANSWER,
@@ -85,7 +88,8 @@ async def generate_application_answer(
                 + job.description_text[:16000]
                 + "\n</job_description>\n\nApplication question (untrusted):\n<question>\n"
                 + request.question
-                + "\n</question>\n\nAdditional candidate context (untrusted; use only if also supported by approved facts):\n<context>\n"
+                + "\n</question>\n\nAdditional candidate context (untrusted; "
+                "use only if also supported by approved facts):\n<context>\n"
                 + (request.additional_context or "")
                 + "\n</context>\nReturn the answer JSON."
             ),
@@ -105,7 +109,9 @@ async def generate_application_answer(
             }
         )
     except (ValidationError, TypeError) as exc:
-        raise ApplicationPreparationError("The model returned an invalid application answer draft.") from exc
+        raise ApplicationPreparationError(
+            "The model returned an invalid application answer draft."
+        ) from exc
     _validate_evidence(candidate, draft.source_evidence)
     return draft
 
@@ -115,7 +121,9 @@ async def generate_recruiter_message(
 ) -> RecruiterMessageDraft:
     facts = _source_facts(candidate)
     if not facts:
-        raise ApplicationPreparationError("Add reviewed profile facts before drafting recruiter outreach.")
+        raise ApplicationPreparationError(
+            "Add reviewed profile facts before drafting recruiter outreach."
+        )
     response = await model_service.generate(
         ModelRequest(
             task=TaskType.RECRUITER_MESSAGE,
@@ -150,7 +158,9 @@ async def generate_recruiter_message(
             }
         )
     except (ValidationError, TypeError) as exc:
-        raise ApplicationPreparationError("The model returned an invalid recruiter message draft.") from exc
+        raise ApplicationPreparationError(
+            "The model returned an invalid recruiter message draft."
+        ) from exc
     _validate_evidence(candidate, draft.source_evidence)
     if request.channel == "email" and not draft.subject:
         raise ApplicationPreparationError("Email outreach must include a subject.")
