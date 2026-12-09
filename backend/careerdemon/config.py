@@ -1,5 +1,6 @@
 """Typed application settings loaded from environment variables."""
 
+import ipaddress
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -20,6 +21,7 @@ class Settings(BaseSettings):
     app_name: str = "CareerDaemon"
     app_env: str = "development"
     app_host: str = "127.0.0.1"
+    cors_allowed_origins: str = "http://127.0.0.1:5173,http://localhost:5173"
     app_port: int = Field(default=8000, ge=1, le=65535)
     log_level: str = "INFO"
 
@@ -61,6 +63,20 @@ class Settings(BaseSettings):
     max_jobs_per_run: int = Field(default=80, ge=1, le=500)
     require_human_approval: bool = True
 
+    @field_validator("app_host")
+    @classmethod
+    def validate_app_host(cls, value: str) -> str:
+        if value.lower() == "localhost":
+            return value
+        try:
+            address = ipaddress.ip_address(value)
+        except ValueError as exc:
+            raise ValueError(
+                "CareerDaemon must bind to localhost or a loopback IP address"
+            ) from exc
+        if not address.is_loopback:
+            raise ValueError("CareerDaemon must bind to localhost or a loopback IP address")
+        return value
     @field_validator("groq_reasoning_effort")
     @classmethod
     def validate_groq_reasoning_effort(cls, value: str) -> str:

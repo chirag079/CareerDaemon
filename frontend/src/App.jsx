@@ -36,6 +36,8 @@ function App() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({});
   const [selectedApplication, setSelectedApplication] = useState(null);
+  const [applicationHistory, setApplicationHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [draftQuestion, setDraftQuestion] = useState("");
   const [draftAnswer, setDraftAnswer] = useState(null);
   const [draftMessage, setDraftMessage] = useState(null);
@@ -125,8 +127,24 @@ function App() {
   }, "Job added to your tracker");
   const updateStatus = (app, status) => run(async () => {
     await patch(`/api/v1/candidates/${candidateId}/applications/${app.id}`, { status });
+    setSelectedApplication(current => current?.id === app.id ? { ...current, status } : current);
     await refresh();
+    if (selectedApplication?.id === app.id) {
+      const events = await get(`/api/v1/candidates/${candidateId}/applications/${app.id}/history`);
+      setApplicationHistory(events);
+    }
   }, "Application status updated");
+  useEffect(() => {
+    if (!candidateId || !selectedApplication || section !== "applications") { setApplicationHistory([]); return; }
+    let active = true;
+    setHistoryLoading(true);
+    get(`/api/v1/candidates/${candidateId}/applications/${selectedApplication.id}/history`)
+      .then(events => { if (active) setApplicationHistory(events); })
+      .catch(e => { if (active) setError(`Could not load application history: ${e.message}`); })
+      .finally(() => { if (active) setHistoryLoading(false); });
+    return () => { active = false; };
+  }, [candidateId, selectedApplication?.id, section]);
+
   const loadMaterials = async () => {
     const rows = await Promise.all(applications.map(async a => {
       const list = await get(`/api/v1/candidates/${candidateId}/applications/${a.id}/materials`);
@@ -174,7 +192,7 @@ function App() {
       </div>
     </main>
     {showProfile && <div className="modal-backdrop"><form className="modal profile-modal" onSubmit={saveProfile}><div className="modal-heading"><div><span className="eyebrow">LET'S GET STARTED</span><h2>Your candidate profile</h2><p>This is the source of truth for evidence-grounded AI drafts.</p></div><button type="button" className="icon-button" onClick={() => setShowProfile(false)}><X size={18}/></button></div><ProfileFields form={profileForm} setForm={setProfileForm}/><div className="modal-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? "Saving…" : "Save profile"} <ArrowUpRight size={16}/></button></div></form></div>}
-    {selectedApplication && section === "applications" && <ApplicationDetail app={selectedApplication} onClose={() => setSelectedApplication(null)} onStatus={updateStatus} onQuestion={a => { setSection("approvals"); setSelectedApplication(a); setSelectedApplication(a); setDraftQuestion(""); }} onMessage={a => { setSection("approvals"); generateMessage(a); }} busy={busy}/>}
+    {selectedApplication && section === "applications" && <ApplicationDetail app={selectedApplication} history={applicationHistory} historyLoading={historyLoading} onClose={() => setSelectedApplication(null)} onStatus={updateStatus} onQuestion={a => { setSection("approvals"); setDraftQuestion(""); }} onMessage={a => { setSection("approvals"); generateMessage(a); }} busy={busy}/>}
   </div>;
 }
 
@@ -206,7 +224,18 @@ function JobCard({job,match,saved,onSave,busy}) { return <article className="job
 
 function Applications({apps,onStatus,onSelect,busy}) { return <><div className="page-heading"><div><span className="eyebrow">YOUR PIPELINE</span><h1>Applications.</h1><p>Keep every opportunity moving, from saved to offer.</p></div><div className="result-count">{apps.length} <span>tracked</span></div></div><div className="board-grid">{["saved","applied","interview","offer","rejected"].map(status=><section className="board-column" key={status}><div className="board-title"><span className={`board-dot dot-${status}`}/><b>{status}</b><i>{apps.filter(a=>a.status===status).length}</i></div>{apps.filter(a=>a.status===status).map(a=><article className="application-card" key={a.id} onClick={()=>onSelect(a)}><div className="application-company">{a.job.company_name||"Company"}<span>{new Date(a.updated_at).toLocaleDateString()}</span></div><h4>{a.job.title}</h4><p>{a.job.location || a.job.country || "Location not specified"}</p><div className="application-card-foot"><select aria-label="Update application status" value={a.status} onClick={e=>e.stopPropagation()} onChange={e=>onStatus(a,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select><ChevronRight size={15}/></div></article>)}</section>)}</div>{apps.length===0&&<Empty text="Save a job from Discover to start your application pipeline."/>}</>; }
 
-function ApplicationDetail({app,onClose,onStatus,onQuestion,onMessage,busy}) { return <div className="modal-backdrop" onClick={onClose}><div className="modal detail-modal" onClick={e=>e.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow">APPLICATION WORKSPACE</span><h2>{app.job.title}</h2><p>{app.job.company_name}</p></div><button className="icon-button" onClick={onClose}><X size={18}/></button></div><div className="detail-row"><span>Status</span><select value={app.status} onChange={e=>onStatus(app,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></div><div className="detail-row"><span>Job link</span><a href={app.job.canonical_url} target="_blank" rel="noreferrer">Open original posting <ExternalLink size={14}/></a></div><div className="detail-actions"><button className="secondary-button" onClick={()=>onQuestion(app)}><FileText size={16}/> Draft application answer</button><button className="secondary-button" onClick={()=>onMessage(app)}><Send size={16}/> Draft recruiter message</button></div><p className="detail-note">AI-generated content is only saved after explicit approval. No message is sent and no application is submitted.</p></div></div>; }
+function ApplicationDetail({app,history,historyLoading,onClose,onStatus,onQuestion,onMessage,busy}) {
+  return <div className="modal-backdrop" onClick={onClose}><div className="modal detail-modal" onClick={e=>e.stopPropagation()}>
+    <div className="modal-heading"><div><span className="eyebrow">APPLICATION WORKSPACE</span><h2>{app.job.title}</h2><p>{app.job.company_name}</p></div><button className="icon-button" onClick={onClose}><X size={18}/></button></div>
+    <div className="detail-row"><span>Status</span><select value={app.status} onChange={e=>onStatus(app,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></div>
+    <div className="detail-row"><span>Job link</span><a href={app.job.canonical_url} target="_blank" rel="noreferrer">Open original posting <ExternalLink size={14}/></a></div>
+    <section className="application-history"><div className="history-heading"><div><span className="eyebrow">AUDIT TRAIL</span><h3>Status history</h3></div><span>{history.length} {history.length===1?"event":"events"}</span></div>
+      {historyLoading ? <p className="history-empty">Loading status history…</p> : history.length ? <ol className="history-list">{history.map(event=><li key={event.id}><span className="history-marker"/><div className="history-event"><div className="history-event-top"><b>{event.from_status ? event.from_status + " → " + event.to_status : "Added as " + event.to_status}</b><time>{new Date(event.changed_at).toLocaleString()}</time></div>{event.note&&<p>{event.note}</p>}<small>Recorded by {event.changed_by}</small></div></li>)}</ol> : <p className="history-empty">No status events recorded yet.</p>}
+    </section>
+    <div className="detail-actions"><button className="secondary-button" onClick={()=>onQuestion(app)}><FileText size={16}/> Draft application answer</button><button className="secondary-button" onClick={()=>onMessage(app)}><Send size={16}/> Draft recruiter message</button></div>
+    <p className="detail-note">AI-generated content is only saved after explicit approval. No message is sent and no application is submitted.</p>
+  </div></div>;
+}
 
 function Approvals({materials,pending,onAnswer,onMessage,onGenerateAnswer,onApprove,draftQuestion,setDraftQuestion,draftAnswer,draftMessage,busy}) {
   const [answerApp, setAnswerApp] = useState(null);
