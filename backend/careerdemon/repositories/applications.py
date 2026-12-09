@@ -4,13 +4,25 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from careerdemon.database.models import Application
 
 
 class ApplicationRepository:
     """Application queries with database-backed duplicate protection."""
+
+    @staticmethod
+    def get_by_id(session: Session, application_id: UUID) -> Application | None:
+        statement = (
+            select(Application)
+            .options(
+                selectinload(Application.job).selectinload("company"),
+                selectinload(Application.job).selectinload("source"),
+            )
+            .where(Application.id == application_id)
+        )
+        return session.scalar(statement)
 
     @staticmethod
     def get_for_candidate_and_job(
@@ -21,6 +33,23 @@ class ApplicationRepository:
             Application.job_posting_id == job_id,
         )
         return session.scalar(statement)
+
+    @staticmethod
+    def list_for_candidate(
+        session: Session, candidate_id: UUID, *, status: str | None = None
+    ) -> list[Application]:
+        statement = (
+            select(Application)
+            .options(
+                selectinload(Application.job).selectinload("company"),
+                selectinload(Application.job).selectinload("source"),
+            )
+            .where(Application.candidate_profile_id == candidate_id)
+            .order_by(Application.updated_at.desc())
+        )
+        if status is not None:
+            statement = statement.where(Application.status == status)
+        return list(session.scalars(statement).unique().all())
 
     @classmethod
     def create_if_missing(
