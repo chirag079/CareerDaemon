@@ -23,6 +23,7 @@ class ModelRequest(BaseModel):
     user_prompt: str
     temperature: float = Field(default=0.1, ge=0, le=2)
     max_output_tokens: int = Field(default=1200, ge=1, le=8192)
+    high_reasoning: bool = False
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
