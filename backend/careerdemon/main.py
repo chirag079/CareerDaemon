@@ -24,6 +24,12 @@ from careerdemon.repositories.applications import ApplicationRepository
 from careerdemon.repositories.candidates import CandidateRepository
 from careerdemon.repositories.jobs import JobPostingRepository
 from careerdemon.schemas.application_packet import ApplicationPacketRead
+from careerdemon.schemas.application_preparation import (
+    ApplicationAnswerDraft,
+    ApplicationAnswerRequest,
+    RecruiterMessageDraft,
+    RecruiterMessageRequest,
+)
 from careerdemon.schemas.applications import (
     ApplicationCreate,
     ApplicationPacketApprovalRequest,
@@ -53,6 +59,11 @@ from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
 from careerdemon.services.application_packet import prepare_application_packet
+from careerdemon.services.application_preparation import (
+    ApplicationPreparationError,
+    generate_application_answer,
+    generate_recruiter_message,
+)
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.cover_letter import (
@@ -343,6 +354,68 @@ async def tailor_candidate_resume(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Resume tailoring provider is unavailable.",
+        ) from exc
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/jobs/{job_id}/application-answer",
+    response_model=ApplicationAnswerDraft,
+    tags=["applications"],
+)
+async def draft_application_answer(
+    candidate_id: UUID,
+    job_id: UUID,
+    payload: ApplicationAnswerRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationAnswerDraft:
+    """Draft an evidence-grounded answer to one application question; never submit it."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    job = session.get(JobPosting, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    model_service, _, _ = get_model_runtime()
+    try:
+        return await generate_application_answer(model_service, candidate, job, payload)
+    except ApplicationPreparationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Application answer generation provider is unavailable.",
+        ) from exc
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/jobs/{job_id}/recruiter-message",
+    response_model=RecruiterMessageDraft,
+    tags=["applications"],
+)
+async def draft_recruiter_message(
+    candidate_id: UUID,
+    job_id: UUID,
+    payload: RecruiterMessageRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> RecruiterMessageDraft:
+    """Draft recruiter outreach for review; never send it automatically."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    job = session.get(JobPosting, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    model_service, _, _ = get_model_runtime()
+    try:
+        return await generate_recruiter_message(model_service, candidate, job, payload)
+    except ApplicationPreparationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Recruiter message generation provider is unavailable.",
         ) from exc
 
 
