@@ -95,7 +95,7 @@ def test_recruiter_message_approval_revalidates_profile_evidence(db_session):
     app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app) as client:
-            candidate_id, _, application_id = _candidate_job_and_application(client)
+            candidate_id, job_id, application_id = _candidate_job_and_application(client)
             endpoint = (
                 f"/api/v1/candidates/{candidate_id}/applications/{application_id}"
                 "/recruiter-message/approve"
