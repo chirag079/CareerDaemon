@@ -7,6 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from careerdemon.models.errors import BudgetExceededError
+
 
 @dataclass(frozen=True)
 class BudgetSummary:
@@ -43,7 +45,8 @@ class BudgetLedger:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.execute(
                 """
@@ -66,9 +69,14 @@ class BudgetLedger:
                 "CREATE INDEX IF NOT EXISTS idx_model_usage_month_status "
                 "ON model_usage(month, status)"
             )
+        finally:
+            connection.close()
+
+    def _now(self) -> datetime:
+        return datetime.now(ZoneInfo(self.timezone))
 
     def _current_month(self) -> str:
-        return datetime.now(ZoneInfo(self.timezone)).strftime("%Y-%m")
+        return self._now().strftime("%Y-%m")
 
     def reserve(self, *, provider: str, model: str, maximum_cost_inr: float) -> str:
         """Reserve the worst-case estimated cost before making a billable API request."""
@@ -96,9 +104,6 @@ class BudgetLedger:
             ).fetchone()
             committed = float(row["committed"])
             if committed + maximum_cost_inr > self.monthly_budget_inr + 1e-9:
-                connection.rollback()
-                from careerdemon.models.errors import BudgetExceededError
-
                 raise BudgetExceededError(
                     "OpenAI request blocked: its maximum estimated cost would exceed "
                     f"the monthly budget of ₹{self.monthly_budget_inr:.2f}."
@@ -117,7 +122,7 @@ class BudgetLedger:
                     provider,
                     model,
                     maximum_cost_inr,
-                    datetime.now(ZoneInfo(self.timezone)).isoformat(),
+                    self._now().isoformat(),
                 ),
             )
             connection.commit()
@@ -140,7 +145,8 @@ class BudgetLedger:
         """Replace a reservation with the provider-reported actual token cost."""
         if actual_cost_inr < 0:
             raise ValueError("actual_cost_inr cannot be negative")
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             cursor = connection.execute(
                 """
                 UPDATE model_usage
@@ -155,29 +161,35 @@ class BudgetLedger:
                     actual_cost_inr,
                     input_tokens,
                     output_tokens,
-                    datetime.now(ZoneInfo(self.timezone)).isoformat(),
+                    self._now().isoformat(),
                     reservation_id,
                 ),
             )
             if cursor.rowcount != 1:
                 raise RuntimeError("Budget reservation was not found or was already settled.")
+        finally:
+            connection.close()
 
     def release(self, reservation_id: str) -> None:
         """Release a reservation after a request fails before a successful response."""
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             connection.execute(
                 """
                 UPDATE model_usage
                 SET status = 'released', settled_at = ?
                 WHERE reservation_id = ? AND status = 'reserved'
                 """,
-                (datetime.now(ZoneInfo(self.timezone)).isoformat(), reservation_id),
+                (self._now().isoformat(), reservation_id),
             )
+        finally:
+            connection.close()
 
     def summary(self) -> BudgetSummary:
         """Return current-month actual spend and in-flight reservations."""
         month = self._current_month()
-        with self._connect() as connection:
+        connection = self._connect()
+        try:
             row = connection.execute(
                 """
                 SELECT
@@ -190,6 +202,8 @@ class BudgetLedger:
                 """,
                 (month,),
             ).fetchone()
+        finally:
+            connection.close()
 
         spent = float(row["spent"])
         reserved = float(row["reserved"])
