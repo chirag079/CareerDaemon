@@ -44,7 +44,7 @@ class JobMatch:
 def _contains_phrase(text: str, phrase: str) -> bool:
     """Match a phrase without accidentally matching inside a larger word."""
     escaped = re.escape(phrase.strip())
-    return bool(re.search(rf"(?<![\\w]){escaped}(?![\\w])", text, re.IGNORECASE))
+    return bool(re.search(rf"(?<![\w]){escaped}(?![\w])", text, re.IGNORECASE))
 
 
 def _is_senior_title(title: str) -> bool:
