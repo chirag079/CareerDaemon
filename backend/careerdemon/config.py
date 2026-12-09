@@ -71,7 +71,9 @@ class Settings(BaseSettings):
         try:
             address = ipaddress.ip_address(value)
         except ValueError as exc:
-            raise ValueError("CareerDaemon must bind to localhost or a loopback IP address") from exc
+            raise ValueError(
+                "CareerDaemon must bind to localhost or a loopback IP address"
+            ) from exc
         if not address.is_loopback:
             raise ValueError("CareerDaemon must bind to localhost or a loopback IP address")
         return value
