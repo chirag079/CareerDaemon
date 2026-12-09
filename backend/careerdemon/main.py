@@ -13,14 +13,20 @@ from sqlalchemy.orm import Session
 from careerdemon import __version__
 from careerdemon.config import Settings, get_settings
 from careerdemon.database.health import check_database_connection
-from careerdemon.database.models import CandidateProfile, JobPosting
+from careerdemon.database.models import Application, CandidateProfile, JobPosting
 from careerdemon.database.session import get_db
 from careerdemon.models.budget import BudgetLedger
 from careerdemon.models.contracts import ModelRequest, ModelResponse
 from careerdemon.models.providers import build_providers
 from careerdemon.models.service import ModelService
+from careerdemon.repositories.applications import ApplicationRepository
 from careerdemon.repositories.candidates import CandidateRepository
 from careerdemon.repositories.jobs import JobPostingRepository
+from careerdemon.schemas.applications import (
+    ApplicationCreate,
+    ApplicationRead,
+    ApplicationUpdate,
+)
 from careerdemon.schemas.candidates import (
     CandidateProfileCreate,
     CandidateProfileRead,
@@ -238,6 +244,110 @@ def replace_candidate_skill_list(
 
     saved = get_candidate_with_skills(session, candidate_id)
     return _candidate_response(saved)
+
+
+def _application_response(application: Application) -> ApplicationRead:
+    """Build an application response with its associated job details."""
+    return ApplicationRead(
+        id=application.id,
+        candidate_id=application.candidate_profile_id,
+        status=application.status,
+        application_url=application.application_url,
+        notes=application.notes,
+        applied_at=application.applied_at,
+        created_at=application.created_at,
+        updated_at=application.updated_at,
+        job=_job_response(application.job),
+    )
+
+
+@app.post(
+    "/api/v1/applications",
+    response_model=ApplicationRead,
+    tags=["applications"],
+)
+def save_application(
+    payload: ApplicationCreate,
+    response: Response,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationRead:
+    """Save a job to a candidate's tracker; repeated saves are idempotent."""
+    if session.get(CandidateProfile, payload.candidate_id) is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    if session.get(JobPosting, payload.job_id) is None:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    application, created = ApplicationRepository.create_if_missing(
+        session,
+        candidate_id=payload.candidate_id,
+        job_id=payload.job_id,
+        status=payload.status,
+    )
+    if created:
+        application.application_url = (
+            str(payload.application_url) if payload.application_url else None
+        )
+        application.notes = payload.notes
+        application.applied_at = payload.applied_at
+        session.commit()
+        response.status_code = status.HTTP_201_CREATED
+    else:
+        session.rollback()
+        response.status_code = status.HTTP_200_OK
+
+    saved = ApplicationRepository.get_by_id(session, application.id)
+    return _application_response(saved)
+
+
+@app.get(
+    "/api/v1/candidates/{candidate_id}/applications",
+    response_model=list[ApplicationRead],
+    tags=["applications"],
+)
+def list_candidate_applications(
+    candidate_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+    application_status: str | None = Query(
+        default=None,
+        alias="status",
+        pattern="^(saved|applied|interview|offer|rejected|withdrawn)$",
+    ),
+) -> list[ApplicationRead]:
+    """List a candidate's tracked applications, optionally filtered by status."""
+    if session.get(CandidateProfile, candidate_id) is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    applications = ApplicationRepository.list_for_candidate(
+        session, candidate_id, status=application_status
+    )
+    return [_application_response(item) for item in applications]
+
+
+@app.patch(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}",
+    response_model=ApplicationRead,
+    tags=["applications"],
+)
+def update_candidate_application(
+    candidate_id: UUID,
+    application_id: UUID,
+    payload: ApplicationUpdate,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationRead:
+    """Update a tracked application's status, URL, notes or application date."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        if value is None:
+            continue
+        if field == "application_url":
+            value = str(value)
+        setattr(application, field, value)
+
+    session.commit()
+    updated = ApplicationRepository.get_by_id(session, application_id)
+    return _application_response(updated)
 
 
 @app.get(
