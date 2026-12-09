@@ -41,8 +41,8 @@ class ApplicationRepository:
         statement = (
             select(Application)
             .options(
-                selectinload(Application.job).selectinload("company"),
-                selectinload(Application.job).selectinload("source"),
+                selectinload(Application.job).selectinload(JobPosting.company),
+                selectinload(Application.job).selectinload(JobPosting.source),
             )
             .where(Application.candidate_profile_id == candidate_id)
             .order_by(Application.updated_at.desc())
