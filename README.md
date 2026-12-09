@@ -132,7 +132,7 @@ ruff check backend
 uvicorn careerdemon.main:app --reload
 ```
 
-The API binds to 127.0.0.1 by default. Keep it on localhost until authentication is implemented.
+The API binds only to a loopback address (`127.0.0.1`, `::1`, or `localhost`); non-loopback `APP_HOST` values are rejected. Browser write requests are restricted to the comma-separated `CORS_ALLOWED_ORIGINS` list (default: the local Vite origin on port 5173). Keep the API on localhost until authentication is implemented. This origin check is a browser boundary, not authentication: local processes and command-line clients can still call the API.
 
 ### 6. Verify the service
 
@@ -264,3 +264,10 @@ The candidate ID is stored in browser local storage for this local workspace. Cl
 ### Security boundary
 
 This frontend is intended for local development only. The current API does not authenticate users. Do not expose the backend or frontend to a public network or deploy them publicly until authentication, authorization, CSRF protections where applicable, and production CORS/origin policy are implemented and reviewed.
+
+## Application status history and local browser boundary
+
+- The application detail workspace shows an append-only status timeline, including the initial saved event, subsequent status transitions, timestamps and notes.
+- The API rejects browser write requests carrying an Origin outside `CORS_ALLOWED_ORIGINS`; requests without an Origin remain available for local CLI workflows.
+- The server configuration rejects non-loopback bind addresses. Do not expose CareerDaemon publicly; origin checks do not replace authentication.
+- If the frontend is served from another local development origin, add that exact origin to `CORS_ALLOWED_ORIGINS` in `.env` (comma-separated).
