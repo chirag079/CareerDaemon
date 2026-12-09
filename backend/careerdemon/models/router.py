@@ -1,8 +1,4 @@
-"""Task-based model routing policy.
-
-Provider adapters and budget accounting are deliberately separate. This module only
-selects a provider; later phases will add retries, token accounting, and circuit breakers.
-"""
+"""Task-based model routing policy."""
 
 from dataclasses import dataclass
 
@@ -17,21 +13,10 @@ class RoutingDecision:
 
 
 class ModelRouter:
-    """Select the inference tier appropriate to the task."""
+    """Select an inference tier based on task complexity and configured providers."""
 
-    LOCAL_TASKS = {
-        TaskType.JOB_EXTRACTION,
-        TaskType.JOB_CLASSIFICATION,
-        TaskType.RESUME_MATCHING,
-        TaskType.RECRUITER_MESSAGE,
-    }
-    GROQ_TASKS = {
-        TaskType.COMPLEX_REASONING,
-        TaskType.APPLICATION_ANSWER,
-    }
-    OPENAI_TASKS = {
-        TaskType.CRITICAL_REVIEW,
-    }
+    OPENAI_TASKS = {TaskType.CRITICAL_REVIEW}
+    GROQ_TASKS = {TaskType.COMPLEX_REASONING, TaskType.APPLICATION_ANSWER}
 
     def route(
         self,
@@ -41,10 +26,21 @@ class ModelRouter:
         openai_configured: bool,
     ) -> RoutingDecision:
         if task in self.OPENAI_TASKS and openai_configured:
-            return RoutingDecision("openai", "groq" if groq_configured else "ollama",
-                                   "Critical review is explicitly routed to OpenAI.")
+            fallback = "groq" if groq_configured else "ollama"
+            return RoutingDecision(
+                "openai", fallback, "Critical review uses the budget-controlled OpenAI tier."
+            )
+
         if task in self.GROQ_TASKS and groq_configured:
-            return RoutingDecision("groq", "ollama", "Complex task routed to hosted reasoning.")
+            return RoutingDecision(
+                "groq", "ollama", "Complex reasoning uses Groq, with local fallback."
+            )
+
         if task == TaskType.RESUME_REWRITE and groq_configured:
-            return RoutingDecision("groq", "ollama", "Resume rewriting uses stronger reasoning.")
-        return RoutingDecision("ollama", None, "Local-first default; no hosted call required.")
+            return RoutingDecision(
+                "groq", "ollama", "Resume rewriting uses stronger reasoning when configured."
+            )
+
+        return RoutingDecision(
+            "ollama", None, "Local-first default; hosted inference is not needed."
+        )
