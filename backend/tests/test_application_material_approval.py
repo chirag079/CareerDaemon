@@ -1,5 +1,7 @@
 """Tests for explicit approval and persistence of application materials."""
 
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 
 from careerdemon.database.session import get_db
@@ -111,6 +113,13 @@ def test_recruiter_message_approval_revalidates_profile_evidence(db_session):
                 "model": "test-model",
                 "requires_human_approval": True,
             }
+            mismatched_job = {**draft, "job_id": str(uuid4())}
+            mismatch_response = client.post(
+                endpoint, json={"approved": True, "draft": mismatched_job}
+            )
+            assert mismatch_response.status_code == 422
+            assert "does not belong to this candidate" in mismatch_response.json()["detail"]
+
             response = client.post(endpoint, json={"approved": True, "draft": draft})
             assert response.status_code == 422
             assert "not found in the approved candidate profile" in response.json()["detail"]
