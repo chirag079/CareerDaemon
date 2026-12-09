@@ -5,16 +5,6 @@ from types import SimpleNamespace
 
 import pytest
 
-from careerdemon.schemas.application_preparation import (
-    ApplicationAnswerRequest,
-    RecruiterMessageRequest,
-)
-from careerdemon.services.application_preparation import (
-    ApplicationPreparationError,
-    generate_application_answer,
-    generate_recruiter_message,
-)
-
 
 FACT = "Built Python APIs for student projects."
 
@@ -57,6 +47,8 @@ def job():
 
 @pytest.mark.asyncio
 async def test_application_answer_uses_profile_evidence_and_requires_review(candidate, job):
+    from careerdemon.schemas.application_preparation import ApplicationAnswerRequest
+    from careerdemon.services.application_preparation import generate_application_answer
     model = FakeModelService(
         {
             "answer": "I have built Python APIs for student projects.",
@@ -77,6 +69,11 @@ async def test_application_answer_uses_profile_evidence_and_requires_review(cand
 
 @pytest.mark.asyncio
 async def test_application_answer_rejects_unverified_evidence(candidate, job):
+    from careerdemon.schemas.application_preparation import ApplicationAnswerRequest
+    from careerdemon.services.application_preparation import (
+        ApplicationPreparationError,
+        generate_application_answer,
+    )
     model = FakeModelService(
         {
             "answer": "I led a team of 12 engineers.",
@@ -95,6 +92,8 @@ async def test_application_answer_rejects_unverified_evidence(candidate, job):
 
 @pytest.mark.asyncio
 async def test_linkedin_recruiter_message_has_no_subject_and_requires_evidence(candidate, job):
+    from careerdemon.schemas.application_preparation import RecruiterMessageRequest
+    from careerdemon.services.application_preparation import generate_recruiter_message
     model = FakeModelService(
         {
             "subject": None,
@@ -115,6 +114,11 @@ async def test_linkedin_recruiter_message_has_no_subject_and_requires_evidence(c
 
 @pytest.mark.asyncio
 async def test_email_recruiter_message_requires_subject(candidate, job):
+    from careerdemon.schemas.application_preparation import RecruiterMessageRequest
+    from careerdemon.services.application_preparation import (
+        ApplicationPreparationError,
+        generate_recruiter_message,
+    )
     model = FakeModelService(
         {
             "subject": None,
