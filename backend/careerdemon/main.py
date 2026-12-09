@@ -43,10 +43,12 @@ from careerdemon.schemas.jobs import (
     LeverSyncRequest,
 )
 from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
+from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 from careerdemon.services.matching import get_candidate_job_matches
+from careerdemon.services.resume_analysis import ResumeAnalysisError, analyze_resume
 from careerdemon.services.resumes import ResumeParsingError, extract_resume_text
 
 settings = get_settings()
@@ -245,6 +247,50 @@ async def upload_candidate_resume(
     session.commit()
     saved = get_candidate_with_skills(session, candidate_id)
     return _candidate_response(saved)
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/resume/analyze",
+    response_model=ResumeAnalysisResult,
+    tags=["resumes"],
+)
+async def analyze_candidate_resume(
+    candidate_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+) -> ResumeAnalysisResult:
+    """Analyze stored resume text and return a reviewable structured extraction."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    if not candidate.master_resume_text:
+        raise HTTPException(
+            status_code=409,
+            detail="Upload a resume before requesting resume analysis.",
+        )
+
+    model_service, _, _ = get_model_runtime()
+    try:
+        analysis, provider, model = await analyze_resume(
+            model_service, candidate.master_resume_text
+        )
+    except ResumeAnalysisError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Resume analysis provider is unavailable.",
+        ) from exc
+
+    return ResumeAnalysisResult(
+        candidate_id=candidate_id,
+        analysis=analysis,
+        provider=provider,
+        model=model,
+        source_text_length=len(candidate.master_resume_text),
+    )
 
 
 @app.put(
