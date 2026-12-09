@@ -23,8 +23,10 @@ from careerdemon.models.service import ModelService
 from careerdemon.repositories.applications import ApplicationRepository
 from careerdemon.repositories.candidates import CandidateRepository
 from careerdemon.repositories.jobs import JobPostingRepository
+from careerdemon.schemas.application_packet import ApplicationPacketRead
 from careerdemon.schemas.applications import (
     ApplicationCreate,
+    ApplicationPacketApprovalRequest,
     ApplicationRead,
     ApplicationUpdate,
     CoverLetterApprovalRequest,
@@ -50,6 +52,7 @@ from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
 from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
+from careerdemon.services.application_packet import prepare_application_packet
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.cover_letter import (
@@ -340,6 +343,36 @@ async def tailor_candidate_resume(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Resume tailoring provider is unavailable.",
+        ) from exc
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/jobs/{job_id}/application-packet",
+    response_model=ApplicationPacketRead,
+    tags=["applications"],
+)
+async def generate_application_packet(
+    candidate_id: UUID,
+    job_id: UUID,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationPacketRead:
+    """Run the LangGraph fit-and-draft workflow without saving or submitting."""
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+    job = session.get(JobPosting, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job posting not found.")
+
+    model_service, _, _ = get_model_runtime()
+    try:
+        return await prepare_application_packet(session, candidate, job, model_service)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Application packet workflow is unavailable.",
         ) from exc
 
 
@@ -678,6 +711,88 @@ def approve_application_resume(
     application.tailored_resume_text = "\n".join(
         section for section in sections if section
     )
+    session.commit()
+    saved = ApplicationRepository.get_by_id(session, application_id)
+    return _application_response(saved)
+
+
+@app.post(
+    "/api/v1/candidates/{candidate_id}/applications/{application_id}/packet/approve",
+    response_model=ApplicationRead,
+    tags=["applications"],
+)
+def approve_application_packet(
+    candidate_id: UUID,
+    application_id: UUID,
+    payload: ApplicationPacketApprovalRequest,
+    session: Annotated[Session, Depends(get_db)],
+) -> ApplicationRead:
+    """Atomically save both packet documents after explicit human approval."""
+    application = ApplicationRepository.get_by_id(session, application_id)
+    if application is None or application.candidate_profile_id != candidate_id:
+        raise HTTPException(status_code=404, detail="Application not found.")
+
+    resume_draft = payload.resume_draft
+    cover_letter_draft = payload.cover_letter_draft
+    if (
+        resume_draft.candidate_id != candidate_id
+        or cover_letter_draft.candidate_id != candidate_id
+        or resume_draft.job_id != application.job_posting_id
+        or cover_letter_draft.job_id != application.job_posting_id
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Both drafts must belong to this candidate and application job.",
+        )
+    if not resume_draft.requires_human_approval or not cover_letter_draft.requires_human_approval:
+        raise HTTPException(
+            status_code=422,
+            detail="Both drafts must retain their human-approval requirement.",
+        )
+
+    candidate = get_candidate_with_skills(session, candidate_id)
+    if candidate is None:
+        raise HTTPException(status_code=404, detail="Candidate profile not found.")
+
+    try:
+        validate_resume_draft(candidate, resume_draft)
+        cover_letter_text = render_cover_letter_text(candidate, cover_letter_draft)
+    except (ResumeTailoringError, CoverLetterError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    sections = [
+        candidate.full_name,
+        candidate.email or "",
+        resume_draft.headline or candidate.headline or "",
+        "PROFESSIONAL SUMMARY",
+        resume_draft.summary,
+        "TECHNICAL SKILLS",
+        ", ".join(resume_draft.skills_to_highlight),
+    ]
+    if resume_draft.experience_bullets:
+        sections.extend(
+            ["EXPERIENCE", *[f"- {item.text}" for item in resume_draft.experience_bullets]]
+        )
+    if resume_draft.project_bullets:
+        sections.extend(
+            ["PROJECTS", *[f"- {item.text}" for item in resume_draft.project_bullets]]
+        )
+    education = []
+    for item in candidate.education or []:
+        parts = [
+            item.get(key)
+            for key in ("qualification", "field_of_study", "institution", "graduation_date")
+            if item.get(key)
+        ]
+        if parts:
+            education.append(" | ".join(parts))
+    if education:
+        sections.extend(["EDUCATION", *education])
+
+    application.tailored_resume_text = "\n".join(
+        section for section in sections if section
+    )
+    application.cover_letter_text = cover_letter_text
     session.commit()
     saved = ApplicationRepository.get_by_id(session, application_id)
     return _application_response(saved)
