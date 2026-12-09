@@ -12,7 +12,7 @@ from pathlib import Path
 from threading import Lock
 from uuid import uuid4
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "frontend"
@@ -165,25 +165,25 @@ def test_discover_save_track_and_review_application_history() -> None:
             page.route("**/api/**", api_stub)
             page.goto(BASE_URL, wait_until="domcontentloaded")
 
-            assert page.get_by_role("heading", name="Good to see you, Test").is_visible()
+            expect(page.get_by_role("heading", name="Good to see you, Test")).to_be_visible()
 
             page.get_by_role("button", name="Discover jobs").click()
-            assert page.get_by_role("heading", name="Find your next role.").is_visible()
-            assert page.get_by_text("Applied AI Engineer", exact=True).is_visible()
+            expect(page.get_by_role("heading", name="Find your next role.")).to_be_visible()
+            expect(page.get_by_text("Applied AI Engineer", exact=True)).to_be_visible()
             page.get_by_role("button", name="Track job").click()
-            assert page.get_by_text("Job added to your tracker").is_visible()
+            expect(page.get_by_text("Job added to your tracker")).to_be_visible()
 
             page.get_by_role("button", name="Applications").click()
             card = page.locator(".application-card").filter(has_text="Applied AI Engineer")
-            assert card.is_visible()
+            expect(card).to_be_visible()
             card.click()
             detail = page.locator(".detail-modal")
-            assert detail.get_by_role("heading", name="Status history").is_visible()
-            assert detail.get_by_text("Added as saved").is_visible()
+            expect(detail.get_by_role("heading", name="Status history")).to_be_visible()
+            expect(detail.get_by_text("Added as saved")).to_be_visible()
 
             detail.locator(".detail-row select").select_option("interview")
-            assert page.get_by_text("Application status updated").is_visible()
-            assert detail.get_by_text("saved → interview").is_visible()
+            expect(page.get_by_text("Application status updated")).to_be_visible()
+            expect(detail.get_by_text("saved → interview")).to_be_visible()
 
             assert [kind for kind, _ in state["write_requests"]] == ["save", "status"]
             browser.close()
