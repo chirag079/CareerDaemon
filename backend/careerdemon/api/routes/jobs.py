@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from careerdemon.db.repositories import JobRepository
 from careerdemon.db.session import get_db_session
 from careerdemon.jobs.schemas import JobPosting
+from careerdemon.profiles.schemas import CandidateProfile
+from careerdemon.workflow.graph import build_job_hunt_graph
 from careerdemon.sources.base import JobSourceError
 from careerdemon.sources.greenhouse import GreenhouseConnector
 from careerdemon.sources.lever import LeverConnector
@@ -34,6 +36,11 @@ class SourceBoard(BaseModel):
 class DiscoveryRequest(BaseModel):
     sources: list[SourceBoard] = Field(min_length=1, max_length=25)
     limit_per_source: int = Field(default=100, ge=1, le=100)
+
+
+class ScanRequest(DiscoveryRequest):
+    profile: CandidateProfile = Field(default_factory=CandidateProfile)
+    fx_to_inr: dict[str, float] = Field(default_factory=lambda: {"INR": 1.0})
 
 
 def _serialize_job(job) -> dict:
@@ -102,6 +109,41 @@ async def discover_jobs(
         "inserted": inserted,
         "updated": updated,
         "source_errors": errors,
+    }
+
+
+@router.post("/scan")
+async def scan_and_rank_jobs(
+    payload: ScanRequest,
+    session: AsyncSession = Depends(get_db_session),
+) -> dict:
+    graph = build_job_hunt_graph()
+    state = await graph.ainvoke(
+        {
+            "source_configs": [
+                {
+                    "provider": source.provider,
+                    "board_id": source.board_id,
+                    "company_name": source.company_name,
+                    "limit": str(payload.limit_per_source),
+                }
+                for source in payload.sources
+            ],
+            "profile": payload.profile.model_dump(mode="json"),
+            "fx_to_inr": payload.fx_to_inr,
+        }
+    )
+    valid_jobs = [JobPosting.model_validate(item) for item in state.get("jobs", [])]
+    repository = JobRepository(session)
+    inserted, updated = await repository.upsert_many(valid_jobs)
+    await session.commit()
+    return {
+        "discovered": len(state.get("raw_jobs", [])),
+        "validated": len(valid_jobs),
+        "inserted": inserted,
+        "updated": updated,
+        "ranked_jobs": state.get("ranked_jobs", []),
+        "errors": state.get("errors", []),
     }
 
 
