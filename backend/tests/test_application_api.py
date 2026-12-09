@@ -17,6 +17,11 @@ def _create_candidate_and_job(client: TestClient) -> tuple[str, str]:
     )
     assert candidate_response.status_code == 201
     candidate_id = candidate_response.json()["id"]
+    skills = client.put(
+        f"/api/v1/candidates/{candidate_id}/skills",
+        json=[{"name": "Python"}],
+    )
+    assert skills.status_code == 200
 
     job_response = client.post(
         "/api/v1/jobs/ingest",
