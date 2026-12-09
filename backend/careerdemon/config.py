@@ -3,12 +3,12 @@
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, PostgresDsn, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime configuration. Secrets are read from the environment, never source files."""
+    """Runtime configuration. Secrets are read from environment variables, never source files."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     ollama_embedding_model: str = "nomic-embed-text"
 
     groq_api_key: str | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "openai/gpt-oss-120b"
     openai_api_key: str | None = None
     openai_model: str = "gpt-6-luna"
@@ -37,7 +38,14 @@ class Settings(BaseSettings):
 
     openai_monthly_budget_inr: float = Field(default=1000, ge=0)
     openai_warning_budget_inr: float = Field(default=700, ge=0)
+    openai_input_usd_per_million: float = Field(default=0.10, ge=0)
+    openai_output_usd_per_million: float = Field(default=0.50, ge=0)
     usd_to_inr: float = Field(default=90, gt=0)
+    model_usage_db_path: str = "data/model_usage.sqlite3"
+
+    model_max_retries: int = Field(default=2, ge=0, le=5)
+    model_retry_base_seconds: float = Field(default=1.0, gt=0, le=30)
+    model_request_timeout_seconds: float = Field(default=90, gt=0, le=600)
 
     app_timezone: str = "Asia/Kathmandu"
     morning_search_time: str = "08:00"
@@ -68,6 +76,12 @@ class Settings(BaseSettings):
         except (ValueError, TypeError) as exc:
             raise ValueError("Time must use 24-hour HH:MM format") from exc
         return value
+
+    @model_validator(mode="after")
+    def validate_budget_thresholds(self) -> "Settings":
+        if self.openai_warning_budget_inr > self.openai_monthly_budget_inr:
+            raise ValueError("OpenAI warning budget cannot exceed monthly budget")
+        return self
 
 
 @lru_cache
