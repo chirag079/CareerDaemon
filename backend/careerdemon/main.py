@@ -5,8 +5,9 @@ from functools import lru_cache
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 import httpx
+
+from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -36,8 +37,8 @@ from careerdemon.schemas.jobs import (
     JobSyncResult,
     LeverSyncRequest,
 )
-from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
+from careerdemon.services.candidates import get_candidate_with_skills, replace_candidate_skills
 from careerdemon.services.jobs import ingest_job as ingest_job_record
 
 settings = get_settings()
