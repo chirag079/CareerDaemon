@@ -1,8 +1,6 @@
-from uuid import uuid4
+from uuid import UUID
 
 import pytest
-from sqlalchemy import inspect
-from sqlalchemy.exc import IntegrityError
 
 from careerdemon.database.base import Base
 from careerdemon.database.models import (
@@ -16,6 +14,9 @@ from careerdemon.database.models import (
     Skill,
 )
 from careerdemon.database.session import create_database_engine, get_session_factory
+
+from sqlalchemy import inspect
+from sqlalchemy.exc import IntegrityError
 
 
 @pytest.fixture
@@ -124,4 +125,4 @@ def test_candidate_skill_association_uses_composite_key(db_session):
         CandidateSkill(candidate_profile_id=candidate.id, skill_id=skill.id)
     )
     db_session.commit()
-    assert candidate.id != uuid4()
+    assert isinstance(candidate.id, UUID)
