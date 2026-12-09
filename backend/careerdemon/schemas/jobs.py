@@ -28,7 +28,7 @@ class JobSourceIngestInput(BaseModel):
     """Provenance for a supported public job source."""
 
     name: str = Field(min_length=1, max_length=160)
-    source_type: Literal["greenhouse", "lever", "company_careers", "manual"]
+    source_type: Literal["greenhouse", "lever", "ashby", "company_careers", "manual"]
     base_url: str = Field(min_length=1, max_length=2048)
     terms_url: str | None = Field(default=None, max_length=2048)
     is_enabled: bool = True
@@ -129,6 +129,10 @@ class JobPostingRead(BaseModel):
     first_seen_at: datetime
     last_verified_at: datetime | None
     status: str
+    verification_status: str = "pending"
+    verification_http_status: int | None = None
+    verification_note: str | None = None
+    verification_checked_at: datetime | None = None
 
 
 class JobIngestResult(BaseModel):

@@ -188,6 +188,10 @@ def _job_response(job: JobPosting) -> JobPostingRead:
         first_seen_at=job.first_seen_at,
         last_verified_at=job.last_verified_at,
         status=job.status,
+        verification_status=job.verification_status,
+        verification_http_status=job.verification_http_status,
+        verification_note=job.verification_note,
+        verification_checked_at=job.verification_checked_at,
     )
 
 
