@@ -1,8 +1,8 @@
 import pytest
-from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
 from careerdemon.database.session import create_database_engine, get_session_factory
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 
 
 def test_session_factory_executes_queries_and_closes_cleanly():
