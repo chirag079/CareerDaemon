@@ -18,7 +18,7 @@ A local-first AI job-hunting command centre. CareerDaemon discovers and verifies
 | Area | Choice |
 |---|---|
 | API | FastAPI |
-| Orchestration | LangGraph (introduced in the workflow phase) |
+| Orchestration | LangGraph state graph for application packet preparation |
 | Local LLM | Ollama, Qwen3 8B |
 | Hosted reasoning | Groq GPT-OSS-120B |
 | Critical review | OpenAI API, GPT-6 Luna, behind a monthly budget guard |
@@ -163,6 +163,38 @@ The generation endpoint is for local development and has no authentication yet. 
 - Experience: fresher/graduate/entry-level, including suitable 0–2 year roles.
 
 These are configurable preferences, not hard-coded eligibility guarantees.
+
+## Application preparation workflow: LangGraph
+
+Implemented:
+- A LangGraph workflow checks the candidate's deterministic fresher-fit score before generating materials.
+- Matched jobs receive an evidence-grounded tailored resume draft and cover letter draft.
+- Unmatched jobs stop before any model generation.
+- Partial provider failures are returned as an incomplete packet with per-document errors; successful drafts remain reviewable.
+- Draft generation does not create an application record or mutate the candidate profile.
+- One explicit approval endpoint validates both drafts against the current profile and saves both documents atomically to an existing application.
+- Application status is not changed and no application is submitted automatically.
+
+Generate a packet:
+
+```http
+POST /api/v1/candidates/{candidate_id}/jobs/{job_id}/application-packet
+```
+
+Approve and save both documents to an existing application:
+
+```http
+POST /api/v1/candidates/{candidate_id}/applications/{application_id}/packet/approve
+```
+
+The approval body requires `approved: true`, `resume_draft`, and `cover_letter_draft`. Both drafts must match the application candidate and job and retain their human-approval requirement. The workflow uses an in-memory graph for each invocation; it does not persist LangGraph checkpoints or run background jobs.
+
+Install the workflow dependency with the normal project install command:
+
+```bash
+pip install -e ".[dev]"
+```
+
 
 ## Safety and reliability
 
