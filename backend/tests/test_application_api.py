@@ -263,11 +263,17 @@ def _cover_letter_payload(candidate_id: str, job_id: str) -> dict:
         "greeting": "Dear Hiring Team,",
         "paragraphs": [
             {
-                "text": "I have built Python APIs for student projects and am interested in applying that experience to this role.",
+                "text": (
+                    "I have built Python APIs for student projects and am interested "
+                    "in applying that experience to this role."
+                ),
                 "source_evidence": [evidence],
             },
             {
-                "text": "I would welcome the opportunity to discuss how my project experience aligns with your engineering needs.",
+                "text": (
+                    "I would welcome the opportunity to discuss how my project experience "
+                    "aligns with your engineering needs."
+                ),
                 "source_evidence": [evidence],
             },
         ],
