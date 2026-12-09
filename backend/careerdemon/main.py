@@ -854,7 +854,11 @@ def get_application_status_history(
     events = session.scalars(
         select(ApplicationStatusEvent)
         .where(ApplicationStatusEvent.application_id == application_id)
-        .order_by(ApplicationStatusEvent.changed_at, ApplicationStatusEvent.id)
+        .order_by(
+            ApplicationStatusEvent.from_status.is_not(None),
+            ApplicationStatusEvent.changed_at,
+            ApplicationStatusEvent.id,
+        )
     ).all()
     return [ApplicationStatusEventRead.model_validate(event) for event in events]
 
