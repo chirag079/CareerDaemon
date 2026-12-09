@@ -87,7 +87,12 @@ class JobPostingIngestInput(BaseModel):
     @field_validator("experience_max_years", "salary_max")
     @classmethod
     def validate_maximums(cls, value, info):
-        minimum = info.data.get("experience_min_years" if info.field_name == "experience_max_years" else "salary_min")
+        minimum_field = (
+            "experience_min_years"
+            if info.field_name == "experience_max_years"
+            else "salary_min"
+        )
+        minimum = info.data.get(minimum_field)
         if value is not None and minimum is not None and value < minimum:
             raise ValueError(f"{info.field_name} cannot be lower than its minimum")
         return value
