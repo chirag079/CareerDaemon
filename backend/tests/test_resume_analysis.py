@@ -3,7 +3,6 @@
 import json
 
 import pytest
-from fastapi.testclient import TestClient
 
 from careerdemon.database.session import get_db
 from careerdemon.main import app
@@ -13,6 +12,7 @@ from careerdemon.services.resume_analysis import (
     _decode_json,
     analyze_resume,
 )
+from fastapi.testclient import TestClient
 
 
 VALID_ANALYSIS = {
