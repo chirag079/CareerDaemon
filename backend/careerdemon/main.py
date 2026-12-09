@@ -106,6 +106,9 @@ def _candidate_response(candidate: CandidateProfile) -> CandidateProfileRead:
         headline=candidate.headline,
         profile_summary=candidate.profile_summary,
         master_resume_text=candidate.master_resume_text,
+        experience=candidate.experience,
+        education=candidate.education,
+        projects=candidate.projects,
         target_roles=candidate.target_roles,
         preferred_countries=candidate.preferred_countries,
         preferred_work_modes=candidate.preferred_work_modes,
@@ -312,6 +315,11 @@ def apply_resume_review(
     approved = payload.model_dump(exclude_unset=True)
     if "profile_summary" in approved:
         candidate.profile_summary = approved["profile_summary"]
+
+    # Replace only sections explicitly submitted by the reviewer.
+    for section in ("experience", "education", "projects"):
+        if section in approved:
+            setattr(candidate, section, approved[section] or [])
 
     if "skills" in approved:
         existing = {
