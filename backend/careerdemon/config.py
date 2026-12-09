@@ -1,0 +1,76 @@
+"""Typed application settings loaded from environment variables."""
+
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import Field, PostgresDsn, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Runtime configuration. Secrets are read from the environment, never source files."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = "CareerDaemon"
+    app_env: str = "development"
+    app_host: str = "127.0.0.1"
+    app_port: int = Field(default=8000, ge=1, le=65535)
+    log_level: str = "INFO"
+
+    ollama_base_url: str = "http://localhost:11434/v1"
+    ollama_api_key: str = "ollama"
+    ollama_model: str = "qwen3:8b"
+    ollama_embedding_model: str = "nomic-embed-text"
+
+    groq_api_key: str | None = None
+    groq_model: str = "openai/gpt-oss-120b"
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-6-luna"
+
+    database_url: str | None = None
+
+    openai_monthly_budget_inr: float = Field(default=1000, ge=0)
+    openai_warning_budget_inr: float = Field(default=700, ge=0)
+    usd_to_inr: float = Field(default=90, gt=0)
+
+    app_timezone: str = "Asia/Kathmandu"
+    morning_search_time: str = "08:00"
+    evening_search_time: str = "18:00"
+
+    target_countries: str = "India"
+    international_work_mode: str = "remote"
+    india_work_modes: str = "onsite,hybrid,remote"
+    max_jobs_per_run: int = Field(default=80, ge=1, le=500)
+    require_human_approval: bool = True
+
+    @field_validator("app_timezone")
+    @classmethod
+    def validate_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except ZoneInfoNotFoundError as exc:
+            raise ValueError(f"Unknown IANA timezone: {value}") from exc
+        return value
+
+    @field_validator("morning_search_time", "evening_search_time")
+    @classmethod
+    def validate_hhmm(cls, value: str) -> str:
+        try:
+            hour, minute = value.split(":", maxsplit=1)
+            if not (0 <= int(hour) <= 23 and 0 <= int(minute) <= 59):
+                raise ValueError
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Time must use 24-hour HH:MM format") from exc
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached settings for the current process."""
+    return Settings()
