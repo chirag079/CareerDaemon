@@ -348,8 +348,11 @@ def sync_lever_jobs(
 )
 def list_jobs(
     session: Annotated[Session, Depends(get_db)],
-    country: str | None = None,
+    country: str | None = Query(default=None, min_length=2, max_length=120),
     work_mode: str | None = Query(default=None, pattern="^(onsite|hybrid|remote)$"),
+    role: str | None = Query(default=None, min_length=2, max_length=120),
+    keyword: str | None = Query(default=None, min_length=2, max_length=120),
+    max_experience_years: float | None = Query(default=None, ge=0, le=60),
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> list[JobPostingRead]:
@@ -358,6 +361,9 @@ def list_jobs(
         session,
         country=country,
         work_mode=work_mode,
+        role=role,
+        keyword=keyword,
+        max_experience_years=max_experience_years,
         limit=limit,
         offset=offset,
     )
