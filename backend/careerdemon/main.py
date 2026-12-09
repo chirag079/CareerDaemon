@@ -32,7 +32,6 @@ from careerdemon.models.service import ModelService
 from careerdemon.repositories.applications import ApplicationRepository
 from careerdemon.repositories.candidates import CandidateRepository
 from careerdemon.repositories.jobs import JobPostingRepository
-from careerdemon.schemas.application_status_history import ApplicationStatusEventRead
 from careerdemon.schemas.application_packet import ApplicationPacketRead
 from careerdemon.schemas.application_preparation import (
     ApplicationAnswerApprovalRequest,
@@ -43,6 +42,7 @@ from careerdemon.schemas.application_preparation import (
     RecruiterMessageDraft,
     RecruiterMessageRequest,
 )
+from careerdemon.schemas.application_status_history import ApplicationStatusEventRead
 from careerdemon.schemas.applications import (
     ApplicationCreate,
     ApplicationPacketApprovalRequest,
