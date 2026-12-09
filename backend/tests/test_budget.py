@@ -48,3 +48,29 @@ def test_release_does_not_count_as_spend(tmp_path):
     summary = ledger.summary()
     assert summary.reserved_inr == pytest.approx(0)
     assert summary.spent_inr == pytest.approx(0)
+
+
+def test_stale_reservations_are_released_before_new_reservation(tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    ledger = make_ledger(tmp_path)
+    reservation = ledger.reserve(
+        provider="openai", model="gpt-6-luna", maximum_cost_inr=100
+    )
+    old_timestamp = (
+        datetime.now(ZoneInfo("Asia/Kathmandu")) - timedelta(hours=1)
+    ).isoformat()
+    with sqlite3.connect(ledger.database_path) as connection:
+        connection.execute(
+            "UPDATE model_usage SET created_at = ? WHERE reservation_id = ?",
+            (old_timestamp, reservation),
+        )
+
+    next_reservation = ledger.reserve(
+        provider="openai", model="gpt-6-luna", maximum_cost_inr=100
+    )
+    summary = ledger.summary()
+    assert summary.reserved_inr == pytest.approx(100)
+    assert next_reservation != reservation
