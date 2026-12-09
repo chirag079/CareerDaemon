@@ -3,7 +3,6 @@
 from logging.config import fileConfig
 
 from alembic import context
-
 from careerdemon.config import get_settings
 from careerdemon.database import models as _models  # noqa: F401
 from careerdemon.database.base import Base
