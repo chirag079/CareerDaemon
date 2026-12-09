@@ -13,7 +13,6 @@ from careerdemon.services.resume_analysis import (
     analyze_resume,
 )
 
-from fastapi.testclient import TestClient
 
 VALID_ANALYSIS = {
     "summary": "Entry-level software engineer with Python experience.",
@@ -96,6 +95,8 @@ async def test_analyze_resume_rejects_schema_invalid_json():
 def test_resume_analysis_endpoint_returns_draft_without_mutating_profile(
     db_session, monkeypatch
 ):
+    from fastapi.testclient import TestClient
+
     def override_get_db():
         yield db_session
 
@@ -134,6 +135,7 @@ def test_resume_analysis_endpoint_returns_draft_without_mutating_profile(
 
 
 def test_resume_analysis_requires_uploaded_resume(db_session):
+    from fastapi.testclient import TestClient
     def override_get_db():
         yield db_session
 
