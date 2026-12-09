@@ -1,6 +1,7 @@
 """AI-assisted, source-grounded resume analysis."""
 
 import json
+import re
 
 from pydantic import ValidationError
 
@@ -50,6 +51,29 @@ def _decode_json(content: str) -> dict:
     return parsed
 
 
+def _normalize_evidence(value: str) -> str:
+    """Normalize whitespace only; evidence must otherwise match the source verbatim."""
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _validate_evidence(analysis: ResumeAnalysis, resume_text: str) -> None:
+    """Reject extracted items whose evidence is not present in the source resume."""
+    source = _normalize_evidence(resume_text)
+    sections = (
+        ("skills", analysis.skills),
+        ("experience", analysis.experience),
+        ("education", analysis.education),
+        ("projects", analysis.projects),
+    )
+    for section_name, items in sections:
+        for index, item in enumerate(items, start=1):
+            evidence = _normalize_evidence(item.evidence)
+            if not evidence or evidence.casefold() not in source.casefold():
+                raise ResumeAnalysisError(
+                    f"Resume evidence validation failed for {section_name} item {index}."
+                )
+
+
 async def analyze_resume(
     model_service: ModelService, resume_text: str
 ) -> tuple[ResumeAnalysis, str, str]:
@@ -75,4 +99,5 @@ async def analyze_resume(
         raise ResumeAnalysisError(
             "The model response did not match the resume analysis schema."
         ) from exc
+    _validate_evidence(analysis, resume_text)
     return analysis, response.provider, response.model
