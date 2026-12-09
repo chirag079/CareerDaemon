@@ -11,12 +11,8 @@ from openai import (
 
 from careerdemon.config import Settings
 from careerdemon.models.budget import BudgetLedger
-from careerdemon.models.contracts import ModelRequest, ModelResponse
-from careerdemon.models.errors import (
-    BudgetExceededError,
-    ProviderConfigurationError,
-    TransientProviderError,
-)
+from careerdemon.models.contracts import ModelProvider, ModelRequest, ModelResponse
+from careerdemon.models.errors import ProviderConfigurationError, TransientProviderError
 
 
 def _translate_provider_error(exc: Exception, provider: str) -> Exception:
@@ -35,6 +31,14 @@ def _translate_provider_error(exc: Exception, provider: str) -> Exception:
     return exc
 
 
+def _chat_messages(request: ModelRequest) -> list[dict[str, str]]:
+    messages: list[dict[str, str]] = []
+    if request.system_prompt:
+        messages.append({"role": "system", "content": request.system_prompt})
+    messages.append({"role": "user", "content": request.user_prompt})
+    return messages
+
+
 class OllamaProvider:
     """Local model provider using Ollama's OpenAI-compatible chat endpoint."""
 
@@ -50,15 +54,10 @@ class OllamaProvider:
         )
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
-        messages = []
-        if request.system_prompt:
-            messages.append({"role": "system", "content": request.system_prompt})
-        messages.append({"role": "user", "content": request.user_prompt})
-
         try:
             result = await self.client.chat.completions.create(
                 model=self.model,
-                messages=messages,
+                messages=_chat_messages(request),
                 temperature=request.temperature,
                 max_tokens=request.max_output_tokens,
             )
@@ -100,15 +99,10 @@ class GroqProvider:
         )
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
-        messages = []
-        if request.system_prompt:
-            messages.append({"role": "system", "content": request.system_prompt})
-        messages.append({"role": "user", "content": request.user_prompt})
-
         try:
             result = await self.client.chat.completions.create(
                 model=self.model,
-                messages=messages,
+                messages=_chat_messages(request),
                 temperature=request.temperature,
                 max_tokens=request.max_output_tokens,
             )
@@ -160,8 +154,9 @@ class OpenAIProvider:
         return usd * self.usd_to_inr
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
-        prompt_characters = len(request.system_prompt) + len(request.user_prompt)
-        estimated_input_tokens = max(1, (prompt_characters + 3) // 4)
+        prompt = f"{request.system_prompt}\n{request.user_prompt}"
+        # UTF-8 bytes conservatively bound token count for the text-only prompts used here.
+        estimated_input_tokens = max(1, len(prompt.encode("utf-8")))
         maximum_cost = self._cost_inr(
             estimated_input_tokens, request.max_output_tokens
         )
@@ -211,11 +206,9 @@ class OpenAIProvider:
 
 def build_providers(
     settings: Settings, budget_ledger: BudgetLedger
-) -> dict[str, object]:
+) -> dict[str, ModelProvider]:
     """Build only providers whose credentials/configuration are available."""
-    providers: dict[str, object] = {
-        "ollama": OllamaProvider(settings),
-    }
+    providers: dict[str, ModelProvider] = {"ollama": OllamaProvider(settings)}
     if settings.groq_api_key:
         providers["groq"] = GroqProvider(settings)
     if settings.openai_api_key:
