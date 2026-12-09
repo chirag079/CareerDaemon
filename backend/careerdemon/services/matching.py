@@ -14,6 +14,21 @@ from careerdemon.database.models import (
     JobSkill,
 )
 
+MAX_FRESHER_EXPERIENCE_YEARS = 2
+MIN_MATCH_SCORE = 20
+SENIOR_TITLE_TERMS = (
+    "senior",
+    "sr.",
+    "staff",
+    "principal",
+    "lead",
+    "manager",
+    "director",
+    "head of",
+    "chief",
+    "architect",
+)
+
 
 @dataclass(frozen=True)
 class JobMatch:
@@ -32,17 +47,54 @@ def _contains_phrase(text: str, phrase: str) -> bool:
     return bool(re.search(rf"(?<![\\w]){escaped}(?![\\w])", text, re.IGNORECASE))
 
 
+def _is_senior_title(title: str) -> bool:
+    """Reject clearly senior titles while avoiding ambiguous level suffixes."""
+    normalized = title.casefold()
+    return any(_contains_phrase(normalized, term) for term in SENIOR_TITLE_TERMS)
+
+
+def _exceeds_fresher_experience(job: JobPosting) -> bool:
+    """Reject postings whose stated minimum experience exceeds the fresher cap."""
+    if job.experience_min_years is not None:
+        return job.experience_min_years > MAX_FRESHER_EXPERIENCE_YEARS
+    return (
+        job.experience_max_years is not None
+        and job.experience_max_years > MAX_FRESHER_EXPERIENCE_YEARS
+    )
+
+
+def _requirements_text(description: str | None) -> str:
+    """Use a requirements section when present, not generic company boilerplate."""
+    if not description:
+        return ""
+    markers = (
+        "requirements",
+        "qualifications",
+        "what we're looking for",
+        "what we are looking for",
+        "what you'll bring",
+        "what you will bring",
+        "skills and experience",
+    )
+    lowered = description.casefold()
+    positions = [lowered.find(marker) for marker in markers if lowered.find(marker) >= 0]
+    if not positions:
+        return ""
+    return description[min(positions):]
+
+
 def get_candidate_job_matches(
     session: Session,
     candidate_id: UUID,
     *,
     limit: int = 20,
 ) -> list[JobMatch] | None:
-    """Rank active jobs using candidate roles, skills and work preferences.
+    """Rank fresher-suitable active jobs using profile evidence.
 
-    Weights: role relevance 40%, skill overlap 40%, location/work-mode fit 20%.
-    Experience is intentionally not scored because the current candidate profile
-    has no overall years-of-experience field.
+    Jobs explicitly requiring more than two years of experience or carrying a
+    clearly senior title are excluded. Missing experience/location data is not
+    treated as a positive match. Skills are matched against structured job skills
+    and an identifiable requirements section, not generic company description.
     """
     candidate_statement = (
         select(CandidateProfile)
@@ -72,14 +124,17 @@ def get_candidate_job_matches(
 
     matches: list[JobMatch] = []
     for job in jobs:
+        if _is_senior_title(job.title) or _exceeds_fresher_experience(job):
+            continue
+
         title = job.title.casefold()
-        description = (job.description_text or "").casefold()
         role_hits = [role for role in target_roles if _contains_phrase(title, role)]
         role_score = 40 if role_hits else 0
 
         job_skill_names = {entry.skill.name.casefold() for entry in job.skills}
+        requirements = _requirements_text(job.description_text).casefold()
+        searchable_text = f"{title} {requirements}"
         matched_skills = []
-        searchable_text = f"{title} {description}"
         for skill in candidate_skills:
             normalized = skill.casefold()
             if normalized in job_skill_names or _contains_phrase(searchable_text, normalized):
@@ -108,10 +163,13 @@ def get_candidate_job_matches(
         if not reasons:
             reasons.append("No direct profile match found; review the job manually.")
 
+        score = role_score + skill_score + location_score
+        if score < MIN_MATCH_SCORE:
+            continue
         matches.append(
             JobMatch(
                 job=job,
-                score=role_score + skill_score + location_score,
+                score=score,
                 matched_roles=role_hits,
                 matched_skills=matched_skills,
                 reasons=reasons,
