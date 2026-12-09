@@ -257,7 +257,11 @@ def match_candidate_jobs(
 
     return JobMatchListRead(
         candidate_id=str(candidate_id),
-        scoring_method=("role relevance 40%, requirements-based skill overlap 40%, location/work-mode fit 20%; excludes clearly senior titles and roles requiring over 2 years; hides scores below 20"),
+        scoring_method=(
+            "role relevance 40%, requirements-based skill overlap 40%, "
+            "location/work-mode fit 20%; excludes clearly senior titles and "
+            "roles requiring over 2 years; hides scores below 20"
+        ),
         matches=[
             JobMatchRead(
                 job=_job_response(match.job),
