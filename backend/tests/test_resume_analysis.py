@@ -58,15 +58,51 @@ class FakeModelService:
 async def test_analyze_resume_returns_validated_data_and_model_provenance():
     service = FakeModelService(json.dumps(VALID_ANALYSIS))
 
-    analysis, provider, model = await analyze_resume(
-        service, "Skills: Python, FastAPI"
-    )
+    source_text = "Skills: Python, FastAPI\nB.Tech in Information Technology, 2026"
+    analysis, provider, model = await analyze_resume(service, source_text)
 
     assert analysis.skills[0].name == "Python"
     assert analysis.education[0].qualification == "B.Tech"
     assert provider == "fake"
     assert model == "test-model"
     assert service.request.temperature == 0
+
+
+
+@pytest.mark.asyncio
+async def test_analyze_resume_accepts_evidence_with_whitespace_differences():
+    service = FakeModelService(json.dumps(VALID_ANALYSIS))
+    source_text = "Skills:   Python, FastAPI\n\nB.Tech in Information Technology, 2026"
+
+    analysis, _, _ = await analyze_resume(service, source_text)
+
+    assert analysis.skills[0].evidence == "Skills: Python, FastAPI"
+
+
+@pytest.mark.asyncio
+async def test_analyze_resume_rejects_fabricated_evidence():
+    invalid_analysis = json.loads(json.dumps(VALID_ANALYSIS))
+    invalid_analysis["education"][0]["evidence"] = "Graduated top of the class in 2026"
+    service = FakeModelService(json.dumps(invalid_analysis))
+
+    with pytest.raises(ResumeAnalysisError, match="education item 1"):
+        await analyze_resume(
+            service,
+            "Skills: Python, FastAPI\nB.Tech in Information Technology, 2026",
+        )
+
+
+@pytest.mark.asyncio
+async def test_analyze_resume_rejects_evidence_from_another_resume_section():
+    invalid_analysis = json.loads(json.dumps(VALID_ANALYSIS))
+    invalid_analysis["skills"][0]["evidence"] = "B.Tech in Information Technology, 2026"
+    service = FakeModelService(json.dumps(invalid_analysis))
+
+    with pytest.raises(ResumeAnalysisError, match="skills item 1"):
+        await analyze_resume(
+            service,
+            "Skills: Python, FastAPI\nB.Tech in Information Technology, 2026",
+        )
 
 
 def test_decode_json_accepts_markdown_fences():
@@ -113,7 +149,12 @@ def test_resume_analysis_endpoint_returns_draft_without_mutating_profile(
             candidate_id = created.json()["id"]
             uploaded = client.patch(
                 f"/api/v1/candidates/{candidate_id}",
-                json={"master_resume_text": "Skills: Python, FastAPI"},
+                json={
+                    "master_resume_text": (
+                        "Skills: Python, FastAPI\n"
+                        "B.Tech in Information Technology, 2026"
+                    )
+                },
             )
             assert uploaded.status_code == 200
 
