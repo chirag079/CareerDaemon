@@ -8,6 +8,7 @@ from careerdemon import __version__
 from careerdemon.config import get_settings
 from careerdemon.models.budget import OpenAIBudgetLedger
 from careerdemon.models.gateway import ModelGateway
+from careerdemon.api.routes.jobs import router as jobs_router
 
 settings = get_settings()
 
@@ -16,6 +17,7 @@ app = FastAPI(
     version=__version__,
     description="Local-first AI job discovery and application assistant.",
 )
+app.include_router(jobs_router)
 
 
 @lru_cache
