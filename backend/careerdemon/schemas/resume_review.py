@@ -3,6 +3,7 @@
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from careerdemon.schemas.candidates import CandidateSkillInput
+from careerdemon.schemas.resumes import ResumeEducation, ResumeExperience, ResumeProject
 
 
 class ResumeReviewApplyRequest(BaseModel):
@@ -10,6 +11,9 @@ class ResumeReviewApplyRequest(BaseModel):
 
     profile_summary: str | None = Field(default=None, min_length=1)
     skills: list[CandidateSkillInput] | None = Field(default=None, min_length=1)
+    experience: list[ResumeExperience] | None = None
+    education: list[ResumeEducation] | None = None
+    projects: list[ResumeProject] | None = None
 
     @field_validator("skills")
     @classmethod
@@ -25,6 +29,8 @@ class ResumeReviewApplyRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_at_least_one_approved_field(self):
-        if not self.model_fields_set.intersection({"profile_summary", "skills"}):
-            raise ValueError("Approve at least one profile_summary or skills field.")
+        if not self.model_fields_set.intersection(
+            {"profile_summary", "skills", "experience", "education", "projects"}
+        ):
+            raise ValueError("Approve at least one resume section before applying.")
         return self
