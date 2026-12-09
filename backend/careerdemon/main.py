@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from careerdemon import __version__
+from careerdemon.api.discovery import router as discovery_router
 from careerdemon.config import Settings, get_settings
 from careerdemon.database.health import check_database_connection
 from careerdemon.database.models import (
@@ -99,6 +100,7 @@ app = FastAPI(
     version=__version__,
     description="Local-first AI job discovery and application assistant.",
 )
+app.include_router(discovery_router)
 
 
 @lru_cache
