@@ -3,7 +3,7 @@
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, PostgresDsn, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,12 +29,19 @@ class Settings(BaseSettings):
     ollama_embedding_model: str = "nomic-embed-text"
 
     groq_api_key: str | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = "openai/gpt-oss-120b"
+
     openai_api_key: str | None = None
     openai_model: str = "gpt-6-luna"
+    openai_escalation_model: str = "gpt-6.1-terra"
+    openai_input_price_per_million_usd: float = Field(default=0.10, ge=0)
+    openai_output_price_per_million_usd: float = Field(default=0.50, ge=0)
+    openai_escalation_input_price_per_million_usd: float = Field(default=1.00, ge=0)
+    openai_escalation_output_price_per_million_usd: float = Field(default=5.00, ge=0)
 
     database_url: str | None = None
-
+    usage_ledger_path: str = "storage/model_usage.sqlite3"
     openai_monthly_budget_inr: float = Field(default=1000, ge=0)
     openai_warning_budget_inr: float = Field(default=700, ge=0)
     usd_to_inr: float = Field(default=90, gt=0)
@@ -68,6 +75,12 @@ class Settings(BaseSettings):
         except (ValueError, TypeError) as exc:
             raise ValueError("Time must use 24-hour HH:MM format") from exc
         return value
+
+    @model_validator(mode="after")
+    def validate_budget_thresholds(self) -> "Settings":
+        if self.openai_warning_budget_inr > self.openai_monthly_budget_inr:
+            raise ValueError("Warning budget cannot exceed the monthly budget")
+        return self
 
 
 @lru_cache
