@@ -14,7 +14,6 @@ from careerdemon.services.resume_analysis import (
     analyze_resume,
 )
 
-
 VALID_ANALYSIS = {
     "summary": "Entry-level software engineer with Python experience.",
     "skills": [
