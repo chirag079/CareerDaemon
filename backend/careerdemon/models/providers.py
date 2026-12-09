@@ -55,18 +55,11 @@ class OllamaProvider:
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         try:
-            # GPT-OSS on Groq recommends placing instructions in the user message.
-            prompt_parts = []
-            if request.system_prompt:
-                prompt_parts.append(f"Instructions:\n{request.system_prompt}")
-            prompt_parts.append(f"Task:\n{request.user_prompt}")
             result = await self.client.chat.completions.create(
                 model=self.model,
-                messages=[{"role": "user", "content": "\n\n".join(prompt_parts)}],
-                temperature=0.6,
-                max_completion_tokens=request.max_output_tokens,
-                reasoning_effort=self.reasoning_effort,
-                include_reasoning=False,
+                messages=_chat_messages(request),
+                temperature=request.temperature,
+                max_tokens=request.max_output_tokens,
             )
         except Exception as exc:
             translated = _translate_provider_error(exc, self.name)
@@ -107,12 +100,19 @@ class GroqProvider:
         )
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
+        # Groq recommends putting GPT-OSS instructions in the user message.
+        prompt_parts = []
+        if request.system_prompt:
+            prompt_parts.append(f"Instructions:\n{request.system_prompt}")
+        prompt_parts.append(f"Task:\n{request.user_prompt}")
         try:
             result = await self.client.chat.completions.create(
                 model=self.model,
-                messages=_chat_messages(request),
-                temperature=request.temperature,
-                max_tokens=request.max_output_tokens,
+                messages=[{"role": "user", "content": "\n\n".join(prompt_parts)}],
+                temperature=0.6,
+                max_completion_tokens=request.max_output_tokens,
+                reasoning_effort=self.reasoning_effort,
+                include_reasoning=False,
             )
         except Exception as exc:
             translated = _translate_provider_error(exc, self.name)
@@ -163,7 +163,7 @@ class OpenAIProvider:
 
     async def generate(self, request: ModelRequest) -> ModelResponse:
         prompt = f"{request.system_prompt}\n{request.user_prompt}"
-        # UTF-8 bytes conservatively bound token count for the text-only prompts used here.
+        # UTF-8 bytes conservatively bound token count for text-only prompts.
         estimated_input_tokens = max(1, len(prompt.encode("utf-8")))
         maximum_cost = self._cost_inr(
             estimated_input_tokens, request.max_output_tokens
