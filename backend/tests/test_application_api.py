@@ -302,7 +302,7 @@ def test_approved_cover_letter_is_saved_to_application(db_session):
             assert approved.status_code == 200
             letter = approved.json()["cover_letter_text"]
             assert "Application for Applied AI Engineer" in letter
-            assert "Built Python APIs for student projects." in letter
+            assert "I have built Python APIs for student projects" in letter
             assert approved.json()["status"] == "saved"
 
             listed = client.get(f"/api/v1/candidates/{candidate_id}/applications")
