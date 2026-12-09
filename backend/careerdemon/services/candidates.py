@@ -44,6 +44,7 @@ def replace_candidate_skills(
         association = existing_by_skill_id.get(skill.id)
         if association is None:
             association = CandidateSkill(
+                skill_id=skill.id,
                 skill=skill,
                 proficiency_level=item.proficiency_level,
                 years_experience=item.years_experience,
