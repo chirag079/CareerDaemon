@@ -1,9 +1,8 @@
 """API tests for candidate profile and skill management."""
 
-from fastapi.testclient import TestClient
-
 from careerdemon.database.session import get_db
 from careerdemon.main import app
+from fastapi.testclient import TestClient
 
 
 def test_candidate_profile_crud_and_skill_replacement(db_session):
