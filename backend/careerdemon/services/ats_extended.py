@@ -281,3 +281,88 @@ def fetch_breezy_jobs(*, company_name: str, board_id: str, country: str | None =
         if job:
             results.append(job)
     return results
+
+
+def fetch_remotive_jobs(*, company_name: str = "Remotive", board_id: str = "all",
+    country: str | None = None, company_website_url: str | None = None,
+    careers_url: str | None = None, client: httpx.Client | None = None) -> list[JobIngestRequest]:
+    """Fetch the public global remote-jobs feed from Remotive."""
+    token = _identifier(board_id, "Remotive")
+    http, close = _client(client)
+    try:
+        response = http.get("https://remotive.com/api/remote-jobs", params={"limit": 100})
+        response.raise_for_status()
+        payload = response.json()
+    finally:
+        if close:
+            http.close()
+    results = []
+    for item in payload.get("jobs", []) if isinstance(payload, dict) else []:
+        company = item.get("company_name") or company_name
+        job = _job("remotive", token, company, item, country=country,
+            website=None, careers=careers_url, title=item.get("title"), url=item.get("url"),
+            external_id=item.get("id"), description=item.get("description"),
+            location=item.get("candidate_required_location") or "Remote",
+            work_mode="remote", employment_type=item.get("job_type"),
+            posted_at=_parse_datetime(item.get("publication_date")))
+        if job:
+            results.append(job)
+    return results
+
+
+def fetch_arbeitnow_jobs(*, company_name: str = "Arbeitnow", board_id: str = "all",
+    country: str | None = None, company_website_url: str | None = None,
+    careers_url: str | None = None, client: httpx.Client | None = None) -> list[JobIngestRequest]:
+    """Fetch the public Arbeitnow job-board API feed."""
+    token = _identifier(board_id, "Arbeitnow")
+    http, close = _client(client)
+    try:
+        response = http.get("https://www.arbeitnow.com/api/job-board-api")
+        response.raise_for_status()
+        payload = response.json()
+    finally:
+        if close:
+            http.close()
+    results = []
+    for item in payload.get("data", []) if isinstance(payload, dict) else []:
+        company = item.get("company_name") or company_name
+        remote = bool(item.get("remote"))
+        job = _job("arbeitnow", token, company, item, country=country,
+            website=None, careers=careers_url, title=item.get("title"), url=item.get("url"),
+            external_id=item.get("slug") or item.get("url"), description=item.get("description"),
+            location=item.get("location") or ("Remote" if remote else None),
+            work_mode="remote" if remote else None, posted_at=_parse_datetime(item.get("created_at")))
+        if job:
+            results.append(job)
+    return results
+
+
+def fetch_remoteok_jobs(*, company_name: str = "Remote OK", board_id: str = "all",
+    country: str | None = None, company_website_url: str | None = None,
+    careers_url: str | None = None, client: httpx.Client | None = None) -> list[JobIngestRequest]:
+    """Fetch Remote OK's public JSON feed, skipping its metadata preamble."""
+    token = _identifier(board_id, "Remote OK")
+    http, close = _client(client)
+    try:
+        response = http.get("https://remoteok.com/api")
+        response.raise_for_status()
+        payload = response.json()
+    finally:
+        if close:
+            http.close()
+    results = []
+    rows = payload[1:] if isinstance(payload, list) and payload else []
+    for item in rows:
+        if not isinstance(item, dict):
+            continue
+        company = item.get("company") or company_name
+        title = item.get("position")
+        url = item.get("url") or (f"https://remoteok.com/remote-jobs/{item.get('slug')}" if item.get("slug") else None)
+        job = _job("remoteok", token, company, item, country=country,
+            website=None, careers=careers_url, title=title, url=url,
+            external_id=item.get("id") or item.get("slug"), description=item.get("description"),
+            location=item.get("location") or "Remote", work_mode="remote",
+            posted_at=_parse_datetime(item.get("date")))
+        if job:
+            results.append(job)
+    return results
