@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from careerdemon import __version__
+from careerdemon.api.application_destinations import router as application_destination_router
 from careerdemon.api.board_discovery import router as board_discovery_router
 from careerdemon.api.discovery import router as discovery_router
 from careerdemon.api.recruiter_intelligence import router as recruiter_intelligence_router
@@ -79,6 +80,10 @@ from careerdemon.schemas.matching import (
 from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
+from careerdemon.services.application_destination import (
+    classify_application_destination,
+    normalize_application_url,
+)
 from careerdemon.services.application_packet import prepare_application_packet
 from careerdemon.services.application_preparation import (
     ApplicationPreparationError,
@@ -112,6 +117,7 @@ app = FastAPI(
     description="Local-first AI job discovery and application assistant.",
 )
 app.include_router(discovery_router)
+app.include_router(application_destination_router)
 app.include_router(board_discovery_router)
 app.include_router(recruiter_intelligence_router)
 
@@ -201,7 +207,15 @@ def _candidate_response(candidate: CandidateProfile) -> CandidateProfileRead:
 
 
 def _job_response(job: JobPosting) -> JobPostingRead:
-    """Build a stable API response with readable company and source names."""
+    """Build a stable API response with company, source and destination metadata."""
+    raw_destination = job.application_url or (job.raw_payload or {}).get(
+        "external_application_url"
+    )
+    try:
+        application_url = normalize_application_url(raw_destination)
+    except ValueError:
+        application_url = None
+    destination_info = classify_application_destination(application_url)
     return JobPostingRead(
         id=job.id,
         company_name=job.company.name if job.company else None,
@@ -210,6 +224,9 @@ def _job_response(job: JobPosting) -> JobPostingRead:
         title=job.title,
         description_text=job.description_text,
         canonical_url=job.canonical_url,
+        application_url=application_url,
+        application_provider=destination_info["application_provider"],
+        application_destination_type=destination_info["application_destination_type"],
         location=job.location,
         country=job.country,
         work_mode=job.work_mode,
@@ -807,7 +824,8 @@ def save_application(
     """Save a job to a candidate's tracker; repeated saves are idempotent."""
     if session.get(CandidateProfile, payload.candidate_id) is None:
         raise HTTPException(status_code=404, detail="Candidate profile not found.")
-    if session.get(JobPosting, payload.job_id) is None:
+    job = session.get(JobPosting, payload.job_id)
+    if job is None:
         raise HTTPException(status_code=404, detail="Job posting not found.")
 
     application, created = ApplicationRepository.create_if_missing(
@@ -817,8 +835,13 @@ def save_application(
         status=payload.status,
     )
     if created:
+        job_destination = job.application_url or (job.raw_payload or {}).get(
+            "external_application_url"
+        )
         application.application_url = (
-            str(payload.application_url) if payload.application_url else None
+            str(payload.application_url)
+            if payload.application_url
+            else job_destination or job.canonical_url
         )
         application.notes = payload.notes
         application.applied_at = payload.applied_at

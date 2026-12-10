@@ -139,9 +139,30 @@ function App() {
   const activeApps = applications.filter(a => !["rejected", "withdrawn"].includes(a.status)).length;
 
   const saveJob = (job) => run(async () => {
-    await post("/api/v1/applications", { candidate_id: candidateId, job_id: job.id, status: "saved", application_url: job.canonical_url });
+    await post("/api/v1/applications", { candidate_id: candidateId, job_id: job.id, status: "saved", application_url: job.application_url || job.canonical_url });
     await refresh();
   }, "Job added to your tracker");
+  const updateDestination = (application, applicationUrl) => run(async () => {
+    const result = await post(`/api/v1/jobs/${application.job.id}/application-destination`, {
+      application_url: applicationUrl || null
+    });
+    await refresh();
+    const hasPerApplicationOverride = application.application_url
+      && application.application_url !== application.job.canonical_url
+      && application.application_url !== (application.job.application_url || null);
+    setSelectedApplication(current => current?.id === application.id ? {
+      ...current,
+      application_url: hasPerApplicationOverride
+        ? application.application_url
+        : result.application_url || application.job.canonical_url,
+      job: {
+        ...current.job,
+        application_url: result.application_url,
+        application_provider: result.application_provider,
+        application_destination_type: result.application_destination_type
+      }
+    } : current);
+  }, "Shared Apply destination saved. Domain recognition is not verification.");
   const updateStatus = (app, status) => run(async () => {
     await patch(`/api/v1/candidates/${candidateId}/applications/${app.id}`, { status });
     setSelectedApplication(current => current?.id === app.id ? { ...current, status } : current);
@@ -212,7 +233,7 @@ function App() {
       </div>
     </main>
     {showProfile && <div className="modal-backdrop"><form className="modal profile-modal" onSubmit={saveProfile}><div className="modal-heading"><div><span className="eyebrow">LET'S GET STARTED</span><h2>Your candidate profile</h2><p>This is the source of truth for evidence-grounded AI drafts.</p></div><button type="button" className="icon-button" onClick={() => setShowProfile(false)}><X size={18}/></button></div><ProfileFields form={profileForm} setForm={setProfileForm}/><div className="modal-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? "Saving…" : "Save profile"} <ArrowUpRight size={16}/></button></div></form></div>}
-    {selectedApplication && section === "applications" && <ApplicationDetail app={selectedApplication} history={applicationHistory} historyLoading={historyLoading} onClose={() => setSelectedApplication(null)} onStatus={updateStatus} onQuestion={a => { setSection("approvals"); setDraftQuestion(""); }} onMessage={a => { setSection("approvals"); generateMessage(a); }} busy={busy}/>}
+    {selectedApplication && section === "applications" && <ApplicationDetail app={selectedApplication} history={applicationHistory} historyLoading={historyLoading} onClose={() => setSelectedApplication(null)} onStatus={updateStatus} onSaveDestination={updateDestination} onQuestion={a => { setSection("approvals"); setDraftQuestion(""); }} onMessage={a => { setSection("approvals"); generateMessage(a); }} busy={busy}/>} 
   </div>;
 }
 
@@ -255,15 +276,42 @@ function Discover({jobs,matches,excludedJobs,matchMethod,savedIds,searchText,set
     {shown.length ? <div className="job-list">{shown.map(job=><JobCard key={job.id} job={job} match={matches.get(job.id)} exclusion={job.exclusion_reasons} saved={savedIds.has(job.id)} onSave={onSave} busy={busy}/>)}</div> : <Empty text="No jobs in this view. Try another tab or broaden your filters."/>}
   </>;
 }
-function JobCard({job,match,exclusion,saved,onSave,busy}) { return <article className="job-card"><div className="company-mark large">{(job.company_name||"?").slice(0,1)}</div><div className="job-info"><div className="job-topline"><h3>{job.title}</h3>{match ? <span className="match-score"><Sparkles size={13}/>{match.match_score}% fit</span> : exclusion ? <span className="excluded-score">Fresher filter</span> : <span className="review-score">Manual review</span>}</div><p>{job.company_name || "Company not specified"} <span>·</span> {job.location || job.country || "Location not specified"}</p><div className="job-tags">{job.work_mode && <span>{job.work_mode}</span>}{job.employment_type && <span>{job.employment_type}</span>}<span>{job.experience_min_years == null ? "Min not stated" : job.experience_min_years}–{job.experience_max_years ?? "?"} yrs</span>{job.source_name && <span>via {job.source_name}</span>}</div>{match?.reasons?.map(reason=><p className="match-reason" key={reason}>{reason}</p>)}{exclusion?.map(reason=><p className="match-exclusion" key={reason}>{reason}</p>)}{!match&&!exclusion&&<p className="match-reason">No recommended match score above the current threshold. This is not an eligibility rejection.</p>}</div><div className="job-actions"><a href={job.canonical_url} target="_blank" rel="noreferrer" className="icon-button" title="Open job"><ExternalLink size={17}/></a><button className={saved?"saved-button":"save-button"} disabled={saved||busy} onClick={()=>onSave(job)}>{saved?<><Check size={15}/> Saved</>:<><Plus size={15}/> Track job</>}</button></div></article>; }
+function JobCard({job,match,exclusion,saved,onSave,busy}) {
+  return <article className="job-card">
+    <div className="company-mark large">{(job.company_name||"?").slice(0,1)}</div>
+    <div className="job-info">
+      <div className="job-topline"><h3>{job.title}</h3>{match ? <span className="match-score"><Sparkles size={13}/>{match.match_score}% fit</span> : exclusion ? <span className="excluded-score">Fresher filter</span> : <span className="review-score">Manual review</span>}</div>
+      <p>{job.company_name || "Company not specified"} <span>·</span> {job.location || job.country || "Location not specified"}</p>
+      <div className="job-tags">{job.work_mode && <span>{job.work_mode}</span>}{job.employment_type && <span>{job.employment_type}</span>}<span>{job.experience_min_years == null ? "Min not stated" : job.experience_min_years}–{job.experience_max_years ?? "?"} yrs</span>{job.source_name && <span>via {job.source_name}</span>}{job.application_provider && <span>{job.application_provider} Apply</span>}</div>
+      {match?.reasons?.map(reason=><p className="match-reason" key={reason}>{reason}</p>)}{exclusion?.map(reason=><p className="match-exclusion" key={reason}>{reason}</p>)}{!match&&!exclusion&&<p className="match-reason">No recommended match score above the current threshold. This is not an eligibility rejection.</p>}
+    </div>
+    <div className="job-actions">
+      {job.application_url && <a href={job.application_url} target="_blank" rel="noreferrer" className="external-apply-link"><ExternalLink size={14}/> External Apply</a>}
+      <a href={job.canonical_url} target="_blank" rel="noreferrer" className="icon-button" title="Open original posting"><ExternalLink size={17}/></a>
+      <button className={saved?"saved-button":"save-button"} disabled={saved||busy} onClick={()=>onSave(job)}>{saved?<><Check size={15}/> Saved</>:<><Plus size={15}/> Track job}</>}</button>
+    </div>
+  </article>;
+}
 
 function Applications({apps,onStatus,onSelect,busy}) { return <><div className="page-heading"><div><span className="eyebrow">YOUR PIPELINE</span><h1>Applications.</h1><p>Keep every opportunity moving, from saved to offer.</p></div><div className="result-count">{apps.length} <span>tracked</span></div></div><div className="board-grid">{["saved","applied","interview","offer","rejected"].map(status=><section className="board-column" key={status}><div className="board-title"><span className={`board-dot dot-${status}`}/><b>{status}</b><i>{apps.filter(a=>a.status===status).length}</i></div>{apps.filter(a=>a.status===status).map(a=><article className="application-card" key={a.id} onClick={()=>onSelect(a)}><div className="application-company">{a.job.company_name||"Company"}<span>{new Date(a.updated_at).toLocaleDateString()}</span></div><h4>{a.job.title}</h4><p>{a.job.location || a.job.country || "Location not specified"}</p><div className="application-card-foot"><select aria-label="Update application status" value={a.status} onClick={e=>e.stopPropagation()} onChange={e=>onStatus(a,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select><ChevronRight size={15}/></div></article>)}</section>)}</div>{apps.length===0&&<Empty text="Save a job from Discover to start your application pipeline."/>}</>; }
 
-function ApplicationDetail({app,history,historyLoading,onClose,onStatus,onQuestion,onMessage,busy}) {
+function ApplicationDetail({app,history,historyLoading,onClose,onStatus,onSaveDestination,onQuestion,onMessage,busy}) {
+  const [destination,setDestination] = useState(app.job.application_url || "");
+  const applicationDestination = app.application_url && app.application_url !== app.job.canonical_url
+    ? app.application_url
+    : app.job.application_url;
+  useEffect(() => setDestination(app.job.application_url || ""), [app.id,app.job.application_url]);
   return <div className="modal-backdrop" onClick={onClose}><div className="modal detail-modal" onClick={e=>e.stopPropagation()}>
     <div className="modal-heading"><div><span className="eyebrow">APPLICATION WORKSPACE</span><h2>{app.job.title}</h2><p>{app.job.company_name}</p></div><button className="icon-button" onClick={onClose}><X size={18}/></button></div>
     <div className="detail-row"><span>Status</span><select value={app.status} onChange={e=>onStatus(app,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></div>
-    <div className="detail-row"><span>Job link</span><a href={app.job.canonical_url} target="_blank" rel="noreferrer">Open original posting <ExternalLink size={14}/></a></div>
+    <div className="detail-row"><span>Original listing</span><a href={app.job.canonical_url} target="_blank" rel="noreferrer">Open original posting <ExternalLink size={14}/></a></div>
+    {applicationDestination && <div className="detail-row"><span>External Apply</span><a href={applicationDestination} target="_blank" rel="noreferrer">Open employer / ATS application <ExternalLink size={14}/></a></div>}
+    <section className="destination-editor">
+      <div><span className="eyebrow">APPLICATION DESTINATION</span><h3>Employer / ATS Apply URL</h3></div>
+      <input type="url" value={destination} onChange={event=>setDestination(event.target.value)} placeholder="https://careers.example.com/jobs/123/apply" aria-label="Employer or ATS Apply URL"/>
+      <small>{app.job.application_provider ? `Recognized domain: ${app.job.application_provider}. ` : "External destination. "}Domain recognition is informational only; CareerDaemon does not fetch or verify this URL.</small>
+      <button className="secondary-button" disabled={busy} onClick={()=>onSaveDestination(app,destination.trim() || null)}>Save Apply URL</button>
+    </section>
     <section className="application-history"><div className="history-heading"><div><span className="eyebrow">AUDIT TRAIL</span><h3>Status history</h3></div><span>{history.length} {history.length===1?"event":"events"}</span></div>
       {historyLoading ? <p className="history-empty">Loading status history…</p> : history.length ? <ol className="history-list">{history.map(event=><li key={event.id}><span className="history-marker"/><div className="history-event"><div className="history-event-top"><b>{event.from_status ? event.from_status + " → " + event.to_status : "Added as " + event.to_status}</b><time>{new Date(event.changed_at).toLocaleString()}</time></div>{event.note&&<p>{event.note}</p>}<small>Recorded by {event.changed_by}</small></div></li>)}</ol> : <p className="history-empty">No status events recorded yet.</p>}
     </section>
@@ -371,7 +419,7 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
   const [location,setLocation] = useState((candidate.preferred_countries || ["India"])[0] || "India");
   const [posted,setPosted] = useState("week");
   const [workMode,setWorkMode] = useState("any");
-  const [capture,setCapture] = useState({source:"linkedin_job",title:"",company:"",url:"",description:"",country:location,work_mode:""});
+  const [capture,setCapture] = useState({source:"linkedin_job",title:"",company:"",url:"",application_url:"",description:"",country:location,work_mode:""});
   const [saving,setSaving] = useState(false);
   const [showInstructions,setShowInstructions] = useState(true);
   const query = keywords.trim();
@@ -399,14 +447,23 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
       {name:"Cutshort",url:google("cutshort.io"),note:"Startup and engineering openings"},
       {name:"Foundit",url:google("foundit.in"),note:"India job listings"},
       {name:"Remotive",url:"https://remotive.com/remote-jobs/search?"+new URLSearchParams({search:q}),note:"Remote-first roles"},
-      {name:"Jobicy",url:"https://jobicy.com/jobs?"+new URLSearchParams({search:q}),note:"Remote job listings"}
+      {name:"Jobicy",url:"https://jobicy.com/jobs?"+new URLSearchParams({search:q}),note:"Remote job listings"},
+      {name:"Remote OK",url:google("remoteok.com"),note:"Remote engineering and AI roles"},
+      {name:"Arbeitnow",url:google("arbeitnow.com"),note:"Remote and European job listings"}
     ];
   },[query,location]);
   const saveCapture = async event => {
     event.preventDefault();
     setSaving(true);setError("");setNotice("");
     try {
-      const captureOrigin = new URL(capture.url).origin;
+      const postingUrl = new URL(capture.url.trim());
+      if (!["http:", "https:"].includes(postingUrl.protocol)) throw new Error("Posting URL must use HTTP or HTTPS.");
+      const applicationUrl = capture.application_url.trim();
+      if (applicationUrl) {
+        const parsedApplicationUrl = new URL(applicationUrl);
+        if (!["http:", "https:"].includes(parsedApplicationUrl.protocol)) throw new Error("Application destination must use HTTP or HTTPS.");
+      }
+      const captureOrigin = postingUrl.origin;
       const sourceName = capture.source === "linkedin_post" ? "LinkedIn Posts (manual capture)" :
         capture.source === "linkedin_job" ? "LinkedIn Jobs (manual capture)" :
         capture.source + " · " + new URL(capture.url).hostname + " (manual capture)";
@@ -414,10 +471,10 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
       await post("/api/v1/jobs/ingest",{
         company:{name:capture.company.trim()},
         source:{name:sourceName,source_type:"manual",base_url:sourceUrl},
-        job:{title:capture.title.trim(),canonical_url:capture.url.trim(),description_text:capture.description.trim()||null,
-          country:capture.country.trim()||null,work_mode:capture.work_mode||null,raw_payload:{captured_manually:true,origin:capture.source}}
+        job:{title:capture.title.trim(),canonical_url:capture.url.trim(),application_url:applicationUrl||null,description_text:capture.description.trim()||null,
+          country:capture.country.trim()||null,work_mode:capture.work_mode||null,raw_payload:{captured_manually:true,origin:capture.source,original_posting_url:capture.url.trim(),external_application_url:applicationUrl||null}}
       });
-      setCapture({...capture,title:"",company:"",url:"",description:""});
+      setCapture({...capture,title:"",company:"",url:"",application_url:"",description:""});
       await onImported();
       setNotice("Public job or hiring post added to CareerDaemon for matching and tracking.");
     } catch(error) { setError(error.message || "Could not import this job reference."); }
@@ -446,10 +503,11 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
     </section>
     <section className="panel manual-capture-panel"><div className="panel-heading"><div><h3>Import a job or hiring post</h3><p>Paste a public listing or post URL and its visible details. CareerDaemon will deduplicate it and run your existing matching workflow.</p></div><Plus size={18} className="muted-icon"/></div>
       <form className="form-grid" onSubmit={saveCapture}>
-        <div className="field"><label>SOURCE</label><select value={capture.source} onChange={e=>setCapture({...capture,source:e.target.value})}><option value="linkedin_job">LinkedIn job listing</option><option value="linkedin_post">LinkedIn hiring post</option><option value="naukri">Naukri</option><option value="indeed">Indeed</option><option value="wellfound">Wellfound</option><option value="other">Other portal</option></select></div>
+        <div className="field"><label>SOURCE</label><select value={capture.source} onChange={e=>setCapture({...capture,source:e.target.value})}><option value="linkedin_job">LinkedIn job listing</option><option value="linkedin_post">LinkedIn hiring post</option><option value="naukri">Naukri</option><option value="indeed">Indeed</option><option value="wellfound">Wellfound</option><option value="instahyre">Instahyre</option><option value="cutshort">Cutshort</option><option value="foundit">Foundit</option><option value="remotive">Remotive</option><option value="jobicy">Jobicy</option><option value="remoteok">Remote OK</option><option value="arbeitnow">Arbeitnow</option><option value="other">Other portal</option></select></div>
         <div className="field"><label>COMPANY</label><input required value={capture.company} onChange={e=>setCapture({...capture,company:e.target.value})} placeholder="Company name"/></div>
         <div className="field full"><label>JOB TITLE</label><input required value={capture.title} onChange={e=>setCapture({...capture,title:e.target.value})} placeholder="Applied AI Engineer"/></div>
         <div className="field full"><label>PUBLIC JOB OR POST URL</label><input required type="url" value={capture.url} onChange={e=>setCapture({...capture,url:e.target.value})} placeholder="https://www.linkedin.com/jobs/view/..."/></div>
+        <div className="field full"><label>EXTERNAL APPLICATION URL <small>Optional · use the employer or ATS Apply destination</small></label><input type="url" value={capture.application_url} onChange={e=>setCapture({...capture,application_url:e.target.value})} placeholder="https://careers.example.com/jobs/123/apply"/></div>
         <div className="field"><label>COUNTRY</label><input value={capture.country} onChange={e=>setCapture({...capture,country:e.target.value})} placeholder="India"/></div>
         <div className="field"><label>WORK MODE</label><select value={capture.work_mode} onChange={e=>setCapture({...capture,work_mode:e.target.value})}><option value="">Not specified</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></div>
         <div className="field full"><label>DESCRIPTION / POST TEXT <small>Paste only publicly visible text</small></label><textarea rows="5" value={capture.description} onChange={e=>setCapture({...capture,description:e.target.value})} placeholder="Paste the visible job description or hiring announcement…"/></div>

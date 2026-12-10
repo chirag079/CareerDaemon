@@ -508,6 +508,9 @@ def test_discover_explains_match_and_separates_fresher_exclusions():
         "experience_min_years": 0, "experience_max_years": 3,
         "description_text": "Requirements: Python and FastAPI.",
         "source_name": "Test ATS", "status": "active",
+        "application_url": "https://boards.greenhouse.io/match-labs/jobs/1/apply",
+        "application_provider": "greenhouse",
+        "application_destination_type": "recognized_ats",
     }
     excluded_id = "36e72cb4-4c17-4a20-a4b0-2a4d78b0f6cb"
     excluded_job = {
@@ -528,6 +531,7 @@ def test_discover_explains_match_and_separates_fresher_exclusions():
         "status": "active",
     }
     jobs = [matched_job, excluded_job, review_job]
+    applications_created = []
     match_report = {
         "candidate_id": CANDIDATE_ID,
         "scoring_method": "Role 40%, skills 40%, location 20%; minimum experience above 2 years excluded.",
@@ -563,6 +567,12 @@ def test_discover_explains_match_and_separates_fresher_exclusions():
             return fulfill(route, [])
         if path.endswith(f"/candidates/{CANDIDATE_ID}/matches") and method == "GET":
             return fulfill(route, match_report)
+        if path.endswith("/api/v1/applications") and method == "POST":
+            applications_created.append(req.post_data_json)
+            return fulfill(route, {
+                "id": "app-1",
+                "application_url": req.post_data_json.get("application_url"),
+            })
         if path.endswith("/api/v1/system/providers") and method == "GET":
             return fulfill(route, {"default_provider": "ollama"})
         if path.endswith("/api/v1/discovery-sources") and method == "GET":
@@ -606,6 +616,12 @@ def test_discover_explains_match_and_separates_fresher_exclusions():
                 expect(page.get_by_text("0–3 years listed")).to_be_visible()
                 page.get_by_role("button", name="Recommended").click()
                 expect(page.get_by_role("heading", name="Applied AI Engineer")).to_be_visible()
+                expect(page.get_by_role("link", name="External Apply")).to_have_attribute(
+                    "href", "https://boards.greenhouse.io/match-labs/jobs/1/apply"
+                )
+                page.get_by_role("button", name="Track job").click()
+                expect(page.get_by_text("Job added to your tracker")).to_be_visible()
+                assert applications_created[0]["application_url"] == matched_job["application_url"]
 
                 page.get_by_role("button", name="Excluded").click()
                 expect(page.get_by_text("Minimum experience exceeds 2 years", exact=False)).to_be_visible()
@@ -702,19 +718,25 @@ def test_linkedin_jobs_posts_and_manual_portal_capture():
                 assert "f_AL" not in jobs_link.get_attribute("href")
                 assert "linkedin.com/search/results/content/" in posts_link.get_attribute("href")
                 expect(page.get_by_text("Prioritize external Apply listings.", exact=False)).to_be_visible()
-                expect(page.locator(".portal-link-grid a")).to_have_count(8)
+                expect(page.locator(".portal-link-grid a")).to_have_count(10)
 
                 page.get_by_placeholder("Company name").fill("Example Labs")
                 page.get_by_placeholder("Applied AI Engineer", exact=True).fill("Applied AI Engineer")
                 page.get_by_placeholder("https://www.linkedin.com/jobs/view/...").fill(
                     "https://www.linkedin.com/jobs/view/123456"
                 )
+                page.get_by_placeholder("https://careers.example.com/jobs/123/apply").fill(
+                    "https://careers.example.com/jobs/123/apply"
+                )
                 page.get_by_role("button", name="Import into CareerDaemon").click()
                 expect(page.get_by_text("Public job or hiring post added", exact=False)).to_be_visible()
                 assert len(captured) == 1
                 assert captured[0]["source"]["source_type"] == "manual"
                 assert captured[0]["job"]["canonical_url"] == "https://www.linkedin.com/jobs/view/123456"
+                assert captured[0]["job"]["application_url"] == "https://careers.example.com/jobs/123/apply"
                 assert captured[0]["job"]["raw_payload"]["captured_manually"] is True
+                assert captured[0]["job"]["raw_payload"]["original_posting_url"] == "https://www.linkedin.com/jobs/view/123456"
+                assert captured[0]["job"]["raw_payload"]["external_application_url"] == "https://careers.example.com/jobs/123/apply"
             finally:
                 browser.close()
     finally:

@@ -342,3 +342,31 @@ The LinkedIn & portals workspace provides:
 All portal imports remain reviewable. CareerDaemon does not submit applications or send recruiter messages automatically.
 
 Three additional global remote-job feeds are also supported in the same registry: Remotive, Arbeitnow and Remote OK. Register each with board ID `all`; these feeds supply the actual employer name per posting and are not company-specific ATS boards.
+
+
+## Phase 20: preserve external application destinations
+
+The LinkedIn & portals manual-capture workflow now stores the original public posting URL and an optional external application URL separately in the job's `raw_payload`:
+
+- `original_posting_url` preserves the LinkedIn post/listing or portal page used as the discovery source.
+- `external_application_url` preserves the employer or ATS destination reached through the listing's Apply action.
+- The destination is optional and must be an absolute HTTP(S) URL. CareerDaemon does not navigate to it, fill forms, upload documents or submit applications in this phase.
+- The UI labels the external destination as optional and explicitly asks users to enter the employer/ATS Apply URL, not a guessed URL.
+- The browser regression test verifies that both URLs survive ingestion as separate provenance fields.
+
+This separation is a prerequisite for a future application-execution subsystem: the source page remains auditable while the actual application destination can be inspected and classified independently. It does not imply that the destination has been verified or that the application is complete.
+
+
+## Phase 21: first-class application destinations
+
+Employer/ATS Apply destinations are now first-class job data rather than JSON-only metadata.
+
+- `job_postings.application_url` stores the destination independently from `canonical_url`, which remains the original listing or LinkedIn post.
+- Ingestion promotes the legacy `raw_payload.external_application_url` value into the typed field, preserving Phase 20 manual captures.
+- Discover cards show a distinct **External Apply** link when supplied. Saving a job to the tracker uses the employer/ATS URL by default while retaining the original listing link.
+- The application detail view lets the user edit or clear the shared job destination. Existing tracker links that still point to the original/shared destination are refreshed; a user-customized per-application URL is not overwritten.
+- `POST /api/v1/jobs/{job_id}/application-destination` accepts `{"application_url":"https://careers.example.com/jobs/123/apply"}`; pass `null` to clear the shared destination.
+- URL validation rejects credentials, localhost, private/reserved IP addresses and single-label hostnames. Known ATS domains (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee, Personio, Teamtailor, Breezy HR, Workday, iCIMS, Oracle and SAP SuccessFactors) are labeled for convenience; unknown employer domains remain external sites for manual review.
+- Domain recognition is not ownership verification, link verification or confirmation that a vacancy remains open. CareerDaemon does not fetch user-supplied destinations, navigate to them, fill forms, upload files or submit applications.
+
+Apply migration `0008_job_application_destination` with `alembic upgrade head`. Regression coverage exercises destination links on job cards, default tracker routing and separate original-posting provenance.
