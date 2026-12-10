@@ -274,6 +274,9 @@ function SourceRegistry({sources,setSources,form,setForm,syncResult,setSyncResul
     execute(async () => {
       const payload = { ...form, company_name: form.company_name.trim(), board_id: form.board_id.trim(), country: form.country.trim() || null,
         company_website_url: form.company_website_url.trim() || null, careers_url: form.careers_url.trim() || null };
+      for (const key of ["company_website_url", "careers_url"]) {
+        if (payload[key] && !/^https?:\/\//i.test(payload[key])) throw new Error(key + " must start with http:// or https://");
+      }
       await post("/api/v1/discovery-sources", payload);
       setForm({provider:"greenhouse",company_name:"",board_id:"",country:"India",company_website_url:"",careers_url:""});
       setSources(await get("/api/v1/discovery-sources"));
