@@ -352,12 +352,18 @@ function BoardDiscoveryWorkspace({form,setForm,candidates,setCandidates,sources,
     event.preventDefault();
     setBusy(true); setError(""); setNotice(""); setResults([]);
     try {
-      const discovered = await post("/api/v1/board-discovery", {
+      const payload = {
         company_name: form.company_name.trim(),
         careers_url: form.careers_url.trim(),
         company_website_url: form.company_website_url.trim() || null,
         country: form.country.trim() || null
-      });
+      };
+      for (const key of ["careers_url", "company_website_url"]) {
+        if (payload[key] && !/^https?:\/\//i.test(payload[key])) {
+          throw new Error(key + " must start with http:// or https://");
+        }
+      }
+      const discovered = await post("/api/v1/board-discovery", payload);
       const saved = await get("/api/v1/board-discovery");
       setCandidates(saved); setResults(discovered);
       setNotice(discovered.length ? "Company page inspected; candidates were checked with their provider APIs." : "No supported ATS board links were found on this careers page.");
