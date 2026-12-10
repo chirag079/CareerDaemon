@@ -105,6 +105,12 @@ def test_candidate_job_matches_include_score_and_explanations(db_session):
             body = response.json()
             assert body["candidate_id"] == candidate_id
             assert len(body["matches"]) == 1
+            assert len(body["excluded_jobs"]) == 2
+            assert any(
+                "Minimum experience exceeds 2 years" in reason
+                for item in body["excluded_jobs"]
+                for reason in item["exclusion_reasons"]
+            )
             match = body["matches"][0]
             assert match["job"]["external_id"] == "match-1"
             assert match["match_score"] == 87
