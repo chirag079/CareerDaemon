@@ -57,7 +57,14 @@ def discover_boards(
 
     results: list[BoardCandidateRead] = []
     for reference in references:
-        verified = verify_board_reference(reference.provider, reference.board_id)
+        try:
+            verified = verify_board_reference(reference.provider, reference.board_id)
+        except Exception:
+            # Provider failures are isolated; a candidate is never trusted by default.
+            from careerdemon.services.board_discovery import BoardVerification
+            verified = BoardVerification(
+                False, None, None, "Could not verify this board with its provider API."
+            )
         existing = session.scalar(
             select(BoardDiscoveryCandidate).where(
                 BoardDiscoveryCandidate.provider == reference.provider,
