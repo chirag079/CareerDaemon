@@ -184,6 +184,27 @@ def test_phase20_raw_payload_destination_is_promoted_when_typed_field_is_absent(
             "https://jobs.ashbyhq.com/acme/legacy-1"
         )
         assert response.json()["job"]["application_provider"] == "ashby"
+
+        refreshed = client.post(
+            "/api/v1/jobs/ingest",
+            json={
+                "company": {"name": "Legacy Destination Labs"},
+                "source": {
+                    "name": "Legacy LinkedIn capture",
+                    "source_type": "manual",
+                    "base_url": "https://www.linkedin.com",
+                },
+                "job": {
+                    "title": "AI Engineer",
+                    "canonical_url": "https://www.linkedin.com/jobs/view/legacy-1",
+                    "raw_payload": {"refreshed_from_feed": True},
+                },
+            },
+        )
+        assert refreshed.status_code == 200, refreshed.text
+        assert refreshed.json()["job"]["application_url"] == (
+            "https://jobs.ashbyhq.com/acme/legacy-1"
+        )
     finally:
         client.close()
         app.dependency_overrides.pop(get_db, None)

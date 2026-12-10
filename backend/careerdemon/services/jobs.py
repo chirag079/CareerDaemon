@@ -98,12 +98,21 @@ def ingest_job(session: Session, payload: JobIngestRequest) -> tuple[JobPosting,
         )
 
     created = job is None
-    if not created and job.application_url and not job_data["application_url"]:
-        # Feed refreshes without a destination must preserve the manually captured URL.
-        job_data["application_url"] = job.application_url
-        raw_payload = dict(job_data.get("raw_payload") or {})
-        raw_payload["external_application_url"] = job.application_url
-        job_data["raw_payload"] = raw_payload
+    if not created and not job_data["application_url"]:
+        # Preserve typed and Phase 20 JSON-only destinations during feed refreshes.
+        existing_raw_payload = dict(job.raw_payload or {})
+        existing_destination = job.application_url or existing_raw_payload.get(
+            "external_application_url"
+        )
+        try:
+            existing_destination = normalize_application_url(existing_destination)
+        except ValueError:
+            existing_destination = None
+        if existing_destination:
+            job_data["application_url"] = existing_destination
+            raw_payload = dict(job_data.get("raw_payload") or {})
+            raw_payload["external_application_url"] = existing_destination
+            job_data["raw_payload"] = raw_payload
     if created:
         job = JobPosting(
             **job_data,
