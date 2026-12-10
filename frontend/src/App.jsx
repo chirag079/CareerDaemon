@@ -25,6 +25,8 @@ function App() {
   const [candidate, setCandidate] = useState(null);
   const [jobs, setJobs] = useState([]);
   const [matches, setMatches] = useState([]);
+  const [excludedJobs, setExcludedJobs] = useState([]);
+  const [matchMethod, setMatchMethod] = useState("");
   const [applications, setApplications] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [filters, setFilters] = useState(initialFilters);
@@ -64,6 +66,7 @@ function App() {
     ]);
     setCandidate(profile); setProfileForm(profile); setJobs(jobRows);
     setApplications(appRows); setMatches(matchData.matches || []);
+    setExcludedJobs(matchData.excluded_jobs || []); setMatchMethod(matchData.scoring_method || "");
   }, [candidateId]);
 
   useEffect(() => {
@@ -80,6 +83,7 @@ function App() {
         if (!active) return;
         setCandidate(profile); setProfileForm(profile); setJobs(jobRows);
         setApplications(appRows); setMatches(matchData.matches || []);
+        setExcludedJobs(matchData.excluded_jobs || []); setMatchMethod(matchData.scoring_method || "");
         try { setProviders(await get("/api/v1/system/providers")); } catch { setProviders(null); }
         try { await refreshSources(); } catch { setDiscoverySources([]); }
         try { setBoardCandidates(await get("/api/v1/board-discovery")); } catch { setBoardCandidates([]); }
@@ -197,7 +201,7 @@ function App() {
         {notice && notice !== "Local API connected" && <div className="alert alert-success"><CheckCircle2 size={17}/><span>{notice}</span><button onClick={() => setNotice("")}><X size={16}/></button></div>}
         {!candidate && <SetupPanel onCreate={() => { setProfileForm({ full_name: "", target_roles_text: "Applied AI Engineer, Forward Deployed Engineer, Software Engineer", preferred_countries_text: "India", preferred_work_modes_text: "onsite,hybrid,remote" }); setShowProfile(true); }}/>}
         {candidate && section === "overview" && <Overview candidate={candidate} applications={applications} counts={counts} activeApps={activeApps} matches={matches} jobs={jobs} onNavigate={setSection} onRefresh={() => run(() => refresh(), "Workspace refreshed")} busy={busy} providers={providers}/>}
-        {candidate && section === "discover" && <Discover jobs={filteredJobs} matches={matchById} savedIds={savedJobIds} searchText={searchText} setSearchText={setSearchText} filters={filters} setFilters={setFilters} onSave={saveJob} busy={busy}/>}
+        {candidate && section === "discover" && <Discover jobs={filteredJobs} matches={matchById} excludedJobs={excludedJobs} matchMethod={matchMethod} savedIds={savedJobIds} searchText={searchText} setSearchText={setSearchText} filters={filters} setFilters={setFilters} onSave={saveJob} busy={busy}/>}
         {candidate && section === "applications" && <Applications apps={applications} onStatus={updateStatus} onSelect={setSelectedApplication} busy={busy}/>}
         {candidate && section === "approvals" && <Approvals materials={materials} pending={pendingMaterials} onAnswer={a => { setSelectedApplication(a); setDraftQuestion(""); }} onMessage={generateMessage} onGenerateAnswer={generateAnswer} onApprove={approveMaterial} draftQuestion={draftQuestion} setDraftQuestion={setDraftQuestion} draftAnswer={draftAnswer} draftMessage={draftMessage} busy={busy}/>}
         {candidate && section === "profile" && <Profile candidate={candidate} editing={editingProfile} setEditing={setEditingProfile} form={profileForm} setForm={setProfileForm} onSave={saveProfile} busy={busy}/>}
@@ -227,14 +231,28 @@ function Stat({icon:Icon,label,value,note,tone}) { return <div className="stat-c
 function StatusPill({status}) { return <span className={`status-pill status-${status}`}>{status}</span>; }
 function Empty({text}) { return <div className="empty-state"><div><CircleHelp size={19}/></div><p>{text}</p></div>; }
 
-function Discover({jobs,matches,savedIds,searchText,setSearchText,filters,setFilters,onSave,busy}) {
-  return <><div className="page-heading"><div><span className="eyebrow">OPPORTUNITY RADAR</span><h1>Find your next role.</h1><p>Search your local job database and see how each role maps to your profile.</p></div><div className="result-count">{jobs.length} <span>results</span></div></div>
+function Discover({jobs,matches,excludedJobs,matchMethod,savedIds,searchText,setSearchText,filters,setFilters,onSave,busy}) {
+  const excludedById = new Map(excludedJobs.map(item => [item.job_id, item]));
+  const visibleExcluded = jobs.map(job => excludedById.get(job.id)).filter(Boolean);
+  const recommended = jobs.filter(job => matches.has(job.id));
+  const excludedIds = new Set(excludedJobs.map(item => item.job_id));
+  const review = jobs.filter(job => !matches.has(job.id) && !excludedIds.has(job.id));
+  const [tab,setTab] = useState("all");
+  const shown = tab === "recommended" ? recommended : tab === "excluded" ? visibleExcluded.map(item => ({
+    id:item.job_id,title:item.title,company_name:item.company_name,canonical_url:item.canonical_url,
+    exclusion_reasons:item.exclusion_reasons,eligibility_excluded:true
+  })) : tab === "review" ? review : jobs;
+  return <>
+    <div className="page-heading"><div><span className="eyebrow">OPPORTUNITY RADAR</span><h1>Find your next role.</h1><p>Understand profile fit and eligibility separately. Every active job remains searchable.</p></div><div className="result-count">{jobs.length} <span>results</span></div></div>
     <div className="search-panel"><div className="search-input"><Search size={18}/><input value={searchText} onChange={e=>setSearchText(e.target.value)} placeholder="Search title, company, skill or location…"/></div><div className="filter-row"><label><Filter size={15}/> FILTERS</label><input value={filters.country} onChange={e=>setFilters({...filters,country:e.target.value})} placeholder="Country"/><select value={filters.work_mode} onChange={e=>setFilters({...filters,work_mode:e.target.value})}><option value="">Any work mode</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select><input value={filters.role} onChange={e=>setFilters({...filters,role:e.target.value})} placeholder="Role contains…"/><button className="clear-filter" onClick={()=>setFilters(initialFilters)}>Clear</button></div></div>
-    <div className="section-subhead"><h3>Opportunities <span>{jobs.length}</span></h3><span>Sorted by relevance where available</span></div>
-    {jobs.length ? <div className="job-list">{jobs.map(job=><JobCard key={job.id} job={job} match={matches.get(job.id)} saved={savedIds.has(job.id)} onSave={onSave} busy={busy}/>)}</div> : <Empty text="No jobs match these filters. Add jobs through the API or broaden your search."/>}
+    <div className="match-summary"><div><b>{recommended.length}</b><span>Recommended</span></div><div><b>{review.length}</b><span>Manual review</span></div><div><b>{visibleExcluded.length}</b><span>Fresher exclusions</span></div></div>
+    <div className="match-tabs">{[["all","All jobs",jobs.length],["recommended","Recommended",recommended.length],["review","Manual review",review.length],["excluded","Excluded",visibleExcluded.length]].map(([key,label,count])=><button key={key} className={tab===key?"active":""} onClick={()=>setTab(key)}>{label}<span>{count}</span></button>)}</div>
+    {matchMethod && <p className="match-method">{matchMethod}</p>}
+    <div className="section-subhead"><h3>{tab==="all"?"All active opportunities":tab==="recommended"?"Recommended matches":tab==="excluded"?"Excluded by eligibility rules":"Manual review"} <span>{shown.length}</span></h3><span>Eligibility exclusions are not low match scores</span></div>
+    {shown.length ? <div className="job-list">{shown.map(job=><JobCard key={job.id} job={job} match={matches.get(job.id)} exclusion={job.exclusion_reasons} saved={savedIds.has(job.id)} onSave={onSave} busy={busy}/>)}</div> : <Empty text="No jobs in this view. Try another tab or broaden your filters."/>}
   </>;
 }
-function JobCard({job,match,saved,onSave,busy}) { return <article className="job-card"><div className="company-mark large">{(job.company_name||"?").slice(0,1)}</div><div className="job-info"><div className="job-topline"><h3>{job.title}</h3>{match && <span className="match-score"><Sparkles size={13}/>{match.match_score}% fit</span>}</div><p>{job.company_name || "Company not specified"} <span>·</span> {job.location || job.country || "Location not specified"}</p><div className="job-tags">{job.work_mode && <span>{job.work_mode}</span>}{job.employment_type && <span>{job.employment_type}</span>}<span>{job.experience_min_years ?? 0}–{job.experience_max_years ?? "?"} yrs</span>{job.source_name && <span>via {job.source_name}</span>}</div>{match?.reasons?.length>0 && <p className="match-reason">{match.reasons[0]}</p>}</div><div className="job-actions"><a href={job.canonical_url} target="_blank" rel="noreferrer" className="icon-button" title="Open job"><ExternalLink size={17}/></a><button className={saved?"saved-button":"save-button"} disabled={saved||busy} onClick={()=>onSave(job)}>{saved?<><Check size={15}/> Saved</>:<><Plus size={15}/> Track job</>}</button></div></article>; }
+function JobCard({job,match,exclusion,saved,onSave,busy}) { return <article className="job-card"><div className="company-mark large">{(job.company_name||"?").slice(0,1)}</div><div className="job-info"><div className="job-topline"><h3>{job.title}</h3>{match ? <span className="match-score"><Sparkles size={13}/>{match.match_score}% fit</span> : exclusion ? <span className="excluded-score">Fresher filter</span> : <span className="review-score">Manual review</span>}</div><p>{job.company_name || "Company not specified"} <span>·</span> {job.location || job.country || "Location not specified"}</p><div className="job-tags">{job.work_mode && <span>{job.work_mode}</span>}{job.employment_type && <span>{job.employment_type}</span>}<span>{job.experience_min_years ?? 0}–{job.experience_max_years ?? "?"} yrs</span>{job.source_name && <span>via {job.source_name}</span>}</div>{match?.reasons?.map(reason=><p className="match-reason" key={reason}>{reason}</p>)}{exclusion?.map(reason=><p className="match-exclusion" key={reason}>{reason}</p>)}{!match&&!exclusion&&<p className="match-reason">No recommended match score above the current threshold. This is not an eligibility rejection.</p>}</div><div className="job-actions"><a href={job.canonical_url} target="_blank" rel="noreferrer" className="icon-button" title="Open job"><ExternalLink size={17}/></a><button className={saved?"saved-button":"save-button"} disabled={saved||busy} onClick={()=>onSave(job)}>{saved?<><Check size={15}/> Saved</>:<><Plus size={15}/> Track job</>}</button></div></article>; }
 
 function Applications({apps,onStatus,onSelect,busy}) { return <><div className="page-heading"><div><span className="eyebrow">YOUR PIPELINE</span><h1>Applications.</h1><p>Keep every opportunity moving, from saved to offer.</p></div><div className="result-count">{apps.length} <span>tracked</span></div></div><div className="board-grid">{["saved","applied","interview","offer","rejected"].map(status=><section className="board-column" key={status}><div className="board-title"><span className={`board-dot dot-${status}`}/><b>{status}</b><i>{apps.filter(a=>a.status===status).length}</i></div>{apps.filter(a=>a.status===status).map(a=><article className="application-card" key={a.id} onClick={()=>onSelect(a)}><div className="application-company">{a.job.company_name||"Company"}<span>{new Date(a.updated_at).toLocaleDateString()}</span></div><h4>{a.job.title}</h4><p>{a.job.location || a.job.country || "Location not specified"}</p><div className="application-card-foot"><select aria-label="Update application status" value={a.status} onClick={e=>e.stopPropagation()} onChange={e=>onStatus(a,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select><ChevronRight size={15}/></div></article>)}</section>)}</div>{apps.length===0&&<Empty text="Save a job from Discover to start your application pipeline."/>}</>; }
 
