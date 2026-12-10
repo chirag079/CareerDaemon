@@ -100,6 +100,30 @@ class DiscoverySource(TimestampMixin, Base):
     last_sync_error: Mapped[str | None] = mapped_column(String(120))
 
 
+class BoardDiscoveryCandidate(TimestampMixin, Base):
+    """A public ATS board candidate awaiting explicit review and promotion."""
+
+    __tablename__ = "board_discovery_candidates"
+    __table_args__ = (
+        UniqueConstraint("provider", "board_id", name="uq_board_candidate_provider_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    company_name: Mapped[str] = mapped_column(String(240), nullable=False)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    board_id: Mapped[str] = mapped_column(String(180), nullable=False)
+    board_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    careers_url: Mapped[str] = mapped_column(String(2048), nullable=False)
+    company_website_url: Mapped[str | None] = mapped_column(String(2048))
+    country: Mapped[str | None] = mapped_column(String(120))
+    evidence_excerpt: Mapped[str] = mapped_column(Text, nullable=False)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    verification_http_status: Mapped[int | None] = mapped_column(Integer)
+    discovered_job_count: Mapped[int | None] = mapped_column(Integer)
+    verification_note: Mapped[str] = mapped_column(String(240), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+
+
 class RecruiterContact(TimestampMixin, Base):
     """A contact explicitly published in a job description, with evidence provenance."""
 

@@ -97,6 +97,8 @@ def test_discover_save_track_and_review_application_history() -> None:
             return fulfill(route, {"default_provider": "ollama"})
         if path.endswith("/api/v1/discovery-sources") and method == "GET":
             return fulfill(route, [])
+        if path.endswith("/api/v1/board-discovery") and method == "GET":
+            return fulfill(route, [])
         if path.endswith("/api/v1/applications") and method == "POST":
             body = request.post_data_json
             assert body["candidate_id"] == CANDIDATE_ID
@@ -360,6 +362,126 @@ def test_source_registry_dashboard_register_toggle_sync_and_delete() -> None:
                 page.get_by_role("button", name="Remove source").click()
                 expect(page.get_by_text("No boards registered. Add a Greenhouse, Lever or Ashby source to begin.")).to_be_visible()
                 assert calls == ["POST", "PATCH", "PATCH", "POST", "DELETE"]
+            finally:
+                browser.close()
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)
+
+
+def test_board_discovery_workspace_verifies_and_promotes_with_explicit_action():
+    """Verify the new discovery workspace and keep promotion behind a click."""
+    candidate = {
+        "id": CANDIDATE_ID, "full_name": "Test Candidate", "email": "candidate@example.test",
+        "headline": "Applied AI Engineer", "profile_summary": "Test profile",
+        "target_roles": ["Applied AI Engineer"], "preferred_countries": ["India"],
+        "preferred_work_modes": ["remote"], "skills": [],
+    }
+    discovered = []
+    registered = []
+    candidate_id = "80d28e33-0fa2-4a8b-a4e6-53bb33230f3b"
+
+    def fulfill(route, payload, status=200):
+        route.fulfill(status=status, content_type="application/json", body=json.dumps(payload))
+
+    def stub(route):
+        req = route.request
+        path = req.url.split("?", maxsplit=1)[0]
+        method = req.method
+        if path.endswith("/health") and method == "GET":
+            return fulfill(route, {"status": "ok"})
+        if path.endswith(f"/candidates/{CANDIDATE_ID}") and method == "GET":
+            return fulfill(route, candidate)
+        if path.endswith("/jobs") and method == "GET":
+            return fulfill(route, [])
+        if path.endswith(f"/candidates/{CANDIDATE_ID}/applications") and method == "GET":
+            return fulfill(route, [])
+        if path.endswith(f"/candidates/{CANDIDATE_ID}/matches") and method == "GET":
+            return fulfill(route, {"matches": []})
+        if path.endswith("/api/v1/system/providers") and method == "GET":
+            return fulfill(route, {"default_provider": "ollama"})
+        if path.endswith("/api/v1/discovery-sources") and method == "GET":
+            return fulfill(route, registered)
+        if path.endswith("/api/v1/board-discovery") and method == "GET":
+            return fulfill(route, discovered)
+        if path.endswith("/api/v1/board-discovery") and method == "POST":
+            body = req.post_data_json
+            item = {
+                "id": candidate_id, "company_name": body["company_name"],
+                "provider": "greenhouse", "board_id": "acme",
+                "board_url": "https://boards.greenhouse.io/acme",
+                "careers_url": body["careers_url"], "company_website_url": body.get("company_website_url"),
+                "country": body["country"], "evidence_excerpt": "boards.greenhouse.io/acme",
+                "verified": True, "verification_http_status": 200, "discovered_job_count": 5,
+                "verification_note": "Public provider API confirmed the board.",
+                "status": "pending", "created_at": datetime.now(UTC).isoformat(),
+                "updated_at": datetime.now(UTC).isoformat(),
+            }
+            discovered.append(item)
+            return fulfill(route, [item])
+        if path.endswith(f"/api/v1/board-discovery/{candidate_id}/add") and method == "POST":
+            discovered[0]["status"] = "added"
+            registered.append({
+                "id": str(uuid4()), "provider": "greenhouse", "company_name": "Acme",
+                "board_id": "acme", "country": "India", "company_website_url": None,
+                "careers_url": "https://acme.example/careers", "enabled": True,
+                "last_synced_at": None, "last_sync_error": None,
+                "created_at": datetime.now(UTC).isoformat(), "updated_at": datetime.now(UTC).isoformat(),
+            })
+            return fulfill(route, discovered[0])
+        return fulfill(route, {"detail": f"Unhandled request: {method} {path}"}, 404)
+
+    server = subprocess.Popen(
+        ["npm", "run", "dev", "--", "--host", "127.0.0.1", "--port", "5173", "--strictPort"],
+        cwd=FRONTEND, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+    )
+    try:
+        for _ in range(30):
+            try:
+                urllib.request.urlopen(BASE_URL, timeout=1).close()
+                break
+            except (OSError, urllib.error.URLError):
+                if server.poll() is not None:
+                    raise AssertionError("Vite server exited before becoming ready.")
+                time.sleep(1)
+        else:
+            raise AssertionError("Vite server did not become ready within 30 seconds.")
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.set_default_timeout(10_000)
+                page.set_default_navigation_timeout(15_000)
+                page.add_init_script(
+                    f"localStorage.setItem('careerdemon.candidateId', '{CANDIDATE_ID}')"
+                )
+                page.route("**/health", stub)
+                page.route("**/api/**", stub)
+                page.goto(BASE_URL, wait_until="domcontentloaded")
+                expect(page.get_by_role("heading", name="Good to see you, Test")).to_be_visible()
+
+                page.get_by_role("button", name="Find company boards").click()
+                expect(page.get_by_role("heading", name="Find company boards.")).to_be_visible()
+                def field(label: str):
+                    return page.locator("form .field").filter(has_text=label)
+
+                field("COMPANY NAME").locator("input").fill("Acme")
+                field("PUBLIC CAREERS PAGE URL").locator("input").fill(
+                    "https://acme.example/careers"
+                )
+                page.get_by_role("button", name="Inspect and verify boards").click()
+                expect(page.get_by_text("Public provider API confirmed the board.")).to_be_visible()
+                expect(page.get_by_text("Provider verified")).to_be_visible()
+                assert not registered
+
+                page.get_by_role("button", name="Add to registry").click()
+                expect(page.get_by_text("Verified board added to your source registry.")).to_be_visible()
+                assert registered and registered[0]["board_id"] == "acme"
             finally:
                 browser.close()
     finally:
