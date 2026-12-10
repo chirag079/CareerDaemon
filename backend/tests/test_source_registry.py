@@ -66,8 +66,8 @@ def test_source_registry_sync_isolates_provider_failures(db_session, monkeypatch
     bad_source = DiscoverySource(provider="workable", company_name="Broken Co", board_id="broken", enabled=True)
     db_session.add_all([good_source, bad_source])
     db_session.commit()
-    monkeypatch.setitem(FETCHERS, "breezy", good)
-    monkeypatch.setitem(FETCHERS, "workable", broken)
+    monkeypatch.setitem(FETCHERS, "breezy", (good, "board_id"))
+    monkeypatch.setitem(FETCHERS, "workable", (broken, "board_id"))
 
     client = _client(db_session)
     try:
