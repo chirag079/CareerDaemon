@@ -26,6 +26,9 @@ from careerdemon.services.ats_extended import (
     fetch_smartrecruiters_jobs,
     fetch_teamtailor_jobs,
     fetch_workable_jobs,
+    fetch_arbeitnow_jobs,
+    fetch_remotive_jobs,
+    fetch_remoteok_jobs,
 )
 from careerdemon.services.jobs import ingest_job
 from careerdemon.services.verification import verify_job_url
@@ -42,6 +45,9 @@ FETCHERS: dict[str, Callable] = {
     "personio": fetch_personio_jobs,
     "teamtailor": fetch_teamtailor_jobs,
     "breezy": fetch_breezy_jobs,
+    "remotive": fetch_remotive_jobs,
+    "arbeitnow": fetch_arbeitnow_jobs,
+    "remoteok": fetch_remoteok_jobs,
 }
 
 
