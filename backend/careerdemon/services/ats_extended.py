@@ -324,7 +324,7 @@ def fetch_remotive_jobs(*, company_name: str = "Remotive", board_id: str = "all"
     results = []
     for item in payload.get("jobs", []) if isinstance(payload, dict) else []:
         company = item.get("company_name") or company_name
-        job = _job("remotive", token, company, item, country=country,
+        job = _job("remotive", token, company, item, country=None,
             website=None, careers=careers_url, title=item.get("title"), url=item.get("url"),
             external_id=item.get("id"), description=item.get("description"),
             location=item.get("candidate_required_location") or "Remote",
@@ -352,7 +352,7 @@ def fetch_arbeitnow_jobs(*, company_name: str = "Arbeitnow", board_id: str = "al
     for item in payload.get("data", []) if isinstance(payload, dict) else []:
         company = item.get("company_name") or company_name
         remote = bool(item.get("remote"))
-        job = _job("arbeitnow", token, company, item, country=country,
+        job = _job("arbeitnow", token, company, item, country=None,
             website=None, careers=careers_url, title=item.get("title"), url=item.get("url"),
             external_id=item.get("slug") or item.get("url"), description=item.get("description"),
             location=item.get("location") or ("Remote" if remote else None),
@@ -388,7 +388,7 @@ def fetch_remoteok_jobs(*, company_name: str = "Remote OK", board_id: str = "all
         url = item.get("url") or (
             f"https://remoteok.com/remote-jobs/{slug}" if slug else None
         )
-        job = _job("remoteok", token, company, item, country=country,
+        job = _job("remoteok", token, company, item, country=None,
             website=None, careers=careers_url, title=title, url=url,
             external_id=item.get("id") or item.get("slug"), description=item.get("description"),
             location=item.get("location") or "Remote", work_mode="remote",
