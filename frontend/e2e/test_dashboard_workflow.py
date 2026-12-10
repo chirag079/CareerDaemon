@@ -88,7 +88,7 @@ def test_discover_save_track_and_review_application_history() -> None:
         if path.endswith("/jobs") and method == "GET":
             return fulfill(route, [job])
         if path.endswith(f"/candidates/{CANDIDATE_ID}/matches") and method == "GET":
-            return fulfill(route, {"matches": []})
+            return fulfill(route, {"matches": [], "excluded_jobs": [], "scoring_method": "test scoring"})
         if path.endswith(f"/candidates/{CANDIDATE_ID}/applications") and method == "GET":
             with state["lock"]:
                 applications = list(state["applications"])
