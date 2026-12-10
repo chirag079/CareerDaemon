@@ -311,3 +311,12 @@ Phase 17 introduces a review queue for discovering Greenhouse, Lever and Ashby b
 - Dismiss candidates without registering them. Unverified candidates cannot be promoted.
 
 The feature does not guess board IDs, search arbitrary sites, crawl login-gated content, bypass access controls, or register discovered boards automatically. Careers-page input is restricted to public HTTP(S) URLs; local hostnames are rejected. Apply migration `0007_board_discovery_candidates` with `alembic upgrade head`.
+
+
+## Phase 18: transparent fresher-fit matching
+
+- Matching no longer rejects a job merely because the maximum of an experience range exceeds two years. A role is excluded on experience only when its stated minimum exceeds the fresher cap.
+- Clearly senior/leadership titles and jobs with minimum experience above two years are returned in an explicit exclusion report with reasons; they are not silently dropped.
+- Match explanations include role, skill, country, work-mode and disclosed experience evidence.
+- The Discover workspace separates recommended matches, manual-review jobs, and jobs excluded by the deterministic fresher rules. Low match scores are not presented as eligibility rejections, and all active jobs remain in the searchable feed.
+- The scoring method remains deterministic and heuristic; the score is an ordering aid, not a guarantee of qualification or hiring likelihood.

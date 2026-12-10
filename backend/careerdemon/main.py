@@ -71,7 +71,11 @@ from careerdemon.schemas.jobs import (
     JobSyncResult,
     LeverSyncRequest,
 )
-from careerdemon.schemas.matching import JobMatchListRead, JobMatchRead
+from careerdemon.schemas.matching import (
+    JobExclusionRead,
+    JobMatchListRead,
+    JobMatchRead,
+)
 from careerdemon.schemas.resume_analysis import ResumeAnalysisResult
 from careerdemon.schemas.resume_review import ResumeReviewApplyRequest
 from careerdemon.schemas.resume_tailoring import ResumeTailoringDraft
@@ -1139,19 +1143,19 @@ def approve_application_cover_letter(
 def match_candidate_jobs(
     candidate_id: UUID,
     session: Annotated[Session, Depends(get_db)],
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=100, ge=1, le=100),
 ) -> JobMatchListRead:
-    """Rank active jobs against a candidate profile with explainable evidence."""
-    matches = get_candidate_job_matches(session, candidate_id, limit=limit)
-    if matches is None:
+    """Rank jobs and expose the deterministic eligibility exclusions."""
+    report = get_candidate_job_matches(session, candidate_id, limit=limit)
+    if report is None:
         raise HTTPException(status_code=404, detail="Candidate profile not found.")
 
     return JobMatchListRead(
         candidate_id=str(candidate_id),
         scoring_method=(
             "role relevance 40%, requirements-based skill overlap 40%, "
-            "location/work-mode fit 20%; excludes clearly senior titles and "
-            "roles requiring over 2 years; hides scores below 20"
+            "location/work-mode fit 20%; scores below 20 are omitted from matches. "
+            "Clearly senior titles and minimum experience above 2 years are excluded."
         ),
         matches=[
             JobMatchRead(
@@ -1160,8 +1164,21 @@ def match_candidate_jobs(
                 matched_roles=match.matched_roles,
                 matched_skills=match.matched_skills,
                 reasons=match.reasons,
+                match_explanation=(
+                    f"{match.score}/100: " + "; ".join(match.reasons)
+                ),
             )
-            for match in matches
+            for match in report.matches
+        ],
+        excluded_jobs=[
+            JobExclusionRead(
+                job_id=str(item.job.id),
+                company_name=item.job.company.name if item.job.company else None,
+                title=item.job.title,
+                canonical_url=item.job.canonical_url,
+                exclusion_reasons=item.reasons,
+            )
+            for item in report.excluded_jobs
         ],
     )
 
