@@ -49,6 +49,10 @@ def _safe_public_url(value: str) -> str:
         address = None
     if address is not None and not address.is_global:
         raise ValueError("Careers page must resolve to a public address.")
+    if parsed.username or parsed.password:
+        raise ValueError("Credentials in careers page URLs are not accepted.")
+    if parsed.port not in {None, 80, 443}:
+        raise ValueError("Careers page URLs may only use standard HTTP(S) ports.")
     return value
 
 
