@@ -6,7 +6,7 @@ crawl authenticated portals or infer board identifiers.
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
+from datetime import datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import quote
@@ -33,13 +33,17 @@ def _client(client: httpx.Client | None) -> tuple[httpx.Client, bool]:
         return client, False
     return httpx.Client(
         timeout=DEFAULT_TIMEOUT_SECONDS,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json, application/xml, application/rss+xml"},
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/json, application/xml, application/rss+xml",
+        },
     ), True
 
 
 def _identifier(value: str, provider: str) -> str:
     token = value.strip()
-    if not token or len(token) > 180 or any(ch not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_." for ch in token):
+    allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_."
+    if not token or len(token) > 180 or any(ch not in allowed for ch in token):
         raise ValueError(f"Invalid {provider} board identifier")
     return token
 
@@ -122,7 +126,8 @@ def fetch_smartrecruiters_jobs(*, company_name: str, board_id: str, country: str
                 break
             for item in rows:
                 location_data = item.get("location") or {}
-                location = ", ".join(str(location_data.get(k)) for k in ("city", "region", "country") if location_data.get(k))
+                parts = (location_data.get(key) for key in ("city", "region", "country"))
+                location = ", ".join(str(part) for part in parts if part)
                 job = _job("smartrecruiters", token, company_name, item, country=country,
                     website=company_website_url, careers=careers_url, title=item.get("name"),
                     url=item.get("ref") or item.get("applyUrl"), external_id=item.get("id"),
@@ -145,7 +150,8 @@ def fetch_workable_jobs(*, company_name: str, board_id: str, country: str | None
     token = _identifier(board_id, "Workable")
     http, close = _client(client)
     try:
-        response = http.get(f"https://apply.workable.com/api/v1/widget/accounts/{quote(token, safe='')}",
+        response = http.get(
+            f"https://apply.workable.com/api/v1/widget/accounts/{quote(token, safe='')}",
                             params={"details": "true"})
         response.raise_for_status()
         payload = response.json()
@@ -159,10 +165,13 @@ def fetch_workable_jobs(*, company_name: str, board_id: str, country: str | None
         location = location_data.get("location_str") or location_data.get("city")
         job = _job("workable", token, company_name, item, country=country,
             website=company_website_url, careers=careers_url, title=item.get("title"),
-            url=item.get("url") or item.get("application_url"), external_id=item.get("shortcode") or item.get("id"),
+            url=item.get("url") or item.get("application_url"),
+            external_id=item.get("shortcode") or item.get("id"),
             description=item.get("description"), location=location,
             work_mode=_work_mode(item.get("workplace") or item.get("workplace_type")),
-            employment_type=item.get("employment_type"), posted_at=_parse_datetime(item.get("created_at")))
+            employment_type=item.get("employment_type"),
+            posted_at=_parse_datetime(item.get("created_at")),
+        )
         if job:
             results.append(job)
     return results
@@ -189,7 +198,9 @@ def fetch_recruitee_jobs(*, company_name: str, board_id: str, country: str | Non
             url=item.get("careers_url") or item.get("url"), external_id=item.get("id"),
             description=item.get("description") or item.get("requirements"),
             location=location.get("city") if isinstance(location, dict) else str(location),
-            employment_type=item.get("employment_type"), posted_at=_parse_datetime(item.get("published_at")))
+            employment_type=item.get("employment_type"),
+            posted_at=_parse_datetime(item.get("published_at")),
+        )
         if job:
             results.append(job)
     return results
@@ -201,7 +212,10 @@ def fetch_personio_jobs(*, company_name: str, board_id: str, country: str | None
     token = _identifier(board_id, "Personio")
     http, close = _client(client)
     try:
-        response = http.get(f"https://{quote(token, safe='')}.jobs.personio.com/xml", params={"language": "en"})
+        response = http.get(
+            f"https://{quote(token, safe='')}.jobs.personio.com/xml",
+            params={"language": "en"},
+        )
         response.raise_for_status()
         root = ET.fromstring(response.text)
     finally:
@@ -277,9 +291,12 @@ def fetch_breezy_jobs(*, company_name: str, board_id: str, country: str | None =
     for item in rows:
         location = item.get("location") or {}
         job = _job("breezy", token, company_name, item, country=country,
-            website=company_website_url, careers=careers_url, title=item.get("name") or item.get("title"),
-            url=item.get("url") or item.get("apply_url"), external_id=item.get("_id") or item.get("id"),
-            description=item.get("description"), location=location.get("name") if isinstance(location, dict) else str(location),
+            website=company_website_url, careers=careers_url,
+            title=item.get("name") or item.get("title"),
+            url=item.get("url") or item.get("apply_url"),
+            external_id=item.get("_id") or item.get("id"),
+            description=item.get("description"),
+            location=location.get("name") if isinstance(location, dict) else str(location),
             posted_at=_parse_datetime(item.get("published_date") or item.get("created_at")))
         if job:
             results.append(job)
@@ -334,7 +351,9 @@ def fetch_arbeitnow_jobs(*, company_name: str = "Arbeitnow", board_id: str = "al
             website=None, careers=careers_url, title=item.get("title"), url=item.get("url"),
             external_id=item.get("slug") or item.get("url"), description=item.get("description"),
             location=item.get("location") or ("Remote" if remote else None),
-            work_mode="remote" if remote else None, posted_at=_parse_datetime(item.get("created_at")))
+            work_mode="remote" if remote else None,
+            posted_at=_parse_datetime(item.get("created_at")),
+        )
         if job:
             results.append(job)
     return results
@@ -360,7 +379,10 @@ def fetch_remoteok_jobs(*, company_name: str = "Remote OK", board_id: str = "all
             continue
         company = item.get("company") or company_name
         title = item.get("position")
-        url = item.get("url") or (f"https://remoteok.com/remote-jobs/{item.get('slug')}" if item.get("slug") else None)
+        slug = item.get("slug")
+        url = item.get("url") or (
+            f"https://remoteok.com/remote-jobs/{slug}" if slug else None
+        )
         job = _job("remoteok", token, company, item, country=country,
             website=None, careers=careers_url, title=title, url=url,
             external_id=item.get("id") or item.get("slug"), description=item.get("description"),
