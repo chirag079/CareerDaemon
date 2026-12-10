@@ -319,7 +319,10 @@ def test_default_match_response_covers_dashboard_job_limit(db_session):
     db_session.add_all(postings)
     db_session.commit()
 
-    app.dependency_overrides[get_db] = lambda: iter([db_session])
+    def override_get_db():
+        yield db_session
+
+    app.dependency_overrides[get_db] = override_get_db
     try:
         with TestClient(app) as client:
             response = client.get(f"/api/v1/candidates/{candidate.id}/matches")
