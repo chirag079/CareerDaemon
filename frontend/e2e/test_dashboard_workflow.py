@@ -701,7 +701,7 @@ def test_linkedin_jobs_posts_and_manual_portal_capture():
                 assert "linkedin.com/jobs/search/" in jobs_link.get_attribute("href")
                 assert "f_AL" not in jobs_link.get_attribute("href")
                 assert "linkedin.com/search/results/content/" in posts_link.get_attribute("href")
-                expect(page.get_by_text("External applications, not Easy Apply.", exact=False)).to_be_visible()
+                expect(page.get_by_text("Prioritize external Apply listings.", exact=False)).to_be_visible()
                 expect(page.get_by_text("Naukri")).to_be_visible()
                 expect(page.get_by_text("Indeed India")).to_be_visible()
 
