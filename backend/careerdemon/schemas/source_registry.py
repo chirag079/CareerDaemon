@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 ATSProvider = Literal[
     "greenhouse", "lever", "ashby", "smartrecruiters", "workable",
     "recruitee", "personio", "teamtailor", "breezy",
+    "remotive", "arbeitnow", "remoteok",
 ]
 
 
