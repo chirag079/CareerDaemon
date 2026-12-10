@@ -202,3 +202,61 @@ def test_destination_api_rejects_loopback_target(db_session):
     finally:
         client.close()
         app.dependency_overrides.pop(get_db, None)
+
+
+
+def test_clearing_destination_restores_original_posting_for_shared_tracker_links(db_session):
+    client = _client(db_session)
+    try:
+        candidate_id, job = _create_candidate_and_job(
+            client, "https://boards.greenhouse.io/acme/jobs/123/apply"
+        )
+        saved = client.post(
+            "/api/v1/applications",
+            json={"candidate_id": candidate_id, "job_id": job["id"]},
+        )
+        assert saved.status_code == 201, saved.text
+        response = client.post(
+            f"/api/v1/jobs/{job['id']}/application-destination",
+            json={"application_url": None},
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["application_url"] is None
+        assert response.json()["application_destination_type"] == "not_provided"
+        assert response.json()["applications_updated"] == 1
+        listed = client.get(f"/api/v1/candidates/{candidate_id}/applications")
+        assert listed.json()[0]["application_url"] == job["canonical_url"]
+        assert listed.json()[0]["job"]["application_url"] is None
+    finally:
+        client.close()
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_raw_payload_with_non_string_destination_is_rejected(db_session):
+    client = _client(db_session)
+    try:
+        candidate = client.post(
+            "/api/v1/candidates", json={"full_name": "Bad Destination Candidate"}
+        )
+        assert candidate.status_code == 201, candidate.text
+        response = client.post(
+            "/api/v1/jobs/ingest",
+            json={
+                "company": {"name": "Bad Destination Labs"},
+                "source": {
+                    "name": "Bad Destination Manual",
+                    "source_type": "manual",
+                    "base_url": "https://www.linkedin.com",
+                },
+                "job": {
+                    "title": "AI Engineer",
+                    "canonical_url": "https://www.linkedin.com/jobs/view/bad-destination",
+                    "raw_payload": {"external_application_url": 123},
+                },
+            },
+        )
+        assert response.status_code == 422
+        assert "must be a string" in response.json()["detail"]
+    finally:
+        client.close()
+        app.dependency_overrides.pop(get_db, None)

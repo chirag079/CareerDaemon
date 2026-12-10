@@ -24,7 +24,11 @@ ATS_DOMAINS = {
 
 def normalize_application_url(value: str | None) -> str | None:
     """Validate and normalize public HTTP(S) destinations without fetching them."""
-    if value is None or not value.strip():
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("Application URL must be a string.")
+    if not value.strip():
         return None
     raw = value.strip()
     if any(ord(char) < 32 or ord(char) == 127 for char in raw):
@@ -63,7 +67,7 @@ def normalize_application_url(value: str | None) -> str | None:
 
 def classify_application_destination(value: str | None) -> dict[str, str | None]:
     """Classify by hostname only; no provider ownership or vacancy verification occurs."""
-    if not value:
+    if value is None or not isinstance(value, str) or not value:
         return {"application_provider": None, "application_destination_type": "not_provided"}
     try:
         host = (urlsplit(value).hostname or "").encode("idna").decode("ascii").lower()

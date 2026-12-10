@@ -88,6 +88,7 @@ class JobPostingIngestInput(BaseModel):
     @classmethod
     def validate_application_url(cls, value: str | None) -> str | None:
         from careerdemon.services.application_destination import normalize_application_url
+
         return normalize_application_url(value)
 
     @field_validator("salary_currency")
