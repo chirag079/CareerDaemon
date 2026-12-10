@@ -233,15 +233,16 @@ function Empty({text}) { return <div className="empty-state"><div><CircleHelp si
 
 function Discover({jobs,matches,excludedJobs,matchMethod,savedIds,searchText,setSearchText,filters,setFilters,onSave,busy}) {
   const excludedById = new Map(excludedJobs.map(item => [item.job_id, item]));
-  const visibleExcluded = jobs.map(job => excludedById.get(job.id)).filter(Boolean);
+  const visibleExcluded = jobs
+    .filter(job => excludedById.has(job.id))
+    .map(job => ({...job, exclusion_reasons: excludedById.get(job.id).exclusion_reasons}));
   const recommended = jobs.filter(job => matches.has(job.id));
   const excludedIds = new Set(excludedJobs.map(item => item.job_id));
   const review = jobs.filter(job => !matches.has(job.id) && !excludedIds.has(job.id));
   const [tab,setTab] = useState("all");
-  const shown = tab === "recommended" ? recommended : tab === "excluded" ? visibleExcluded.map(item => ({
-    id:item.job_id,title:item.title,company_name:item.company_name,canonical_url:item.canonical_url,
-    exclusion_reasons:item.exclusion_reasons,eligibility_excluded:true
-  })) : tab === "review" ? review : jobs;
+  const shown = tab === "recommended" ? recommended
+    : tab === "excluded" ? visibleExcluded
+    : tab === "review" ? review : jobs;
   return <>
     <div className="page-heading"><div><span className="eyebrow">OPPORTUNITY RADAR</span><h1>Find your next role.</h1><p>Understand profile fit and eligibility separately. Every active job remains searchable.</p></div><div className="result-count">{jobs.length} <span>results</span></div></div>
     <div className="search-panel"><div className="search-input"><Search size={18}/><input value={searchText} onChange={e=>setSearchText(e.target.value)} placeholder="Search title, company, skill or location…"/></div><div className="filter-row"><label><Filter size={15}/> FILTERS</label><input value={filters.country} onChange={e=>setFilters({...filters,country:e.target.value})} placeholder="Country"/><select value={filters.work_mode} onChange={e=>setFilters({...filters,work_mode:e.target.value})}><option value="">Any work mode</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select><input value={filters.role} onChange={e=>setFilters({...filters,role:e.target.value})} placeholder="Role contains…"/><button className="clear-filter" onClick={()=>setFilters(initialFilters)}>Clear</button></div></div>
