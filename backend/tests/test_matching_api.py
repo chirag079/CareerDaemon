@@ -278,3 +278,53 @@ def test_minimum_above_fresher_cap_is_reported_as_exclusion(db_session):
     assert not report.matches
     assert len(report.excluded_jobs) == 1
     assert report.excluded_jobs[0].reasons[0].startswith("Minimum experience exceeds 2 years")
+
+
+def test_default_match_response_covers_dashboard_job_limit(db_session):
+    """The default match result must cover the dashboard's 100-job feed."""
+    from careerdemon.database.models import CandidateProfile, Company, JobPosting, JobSource
+    from careerdemon.services.jobs import normalize_company_name
+
+    candidate = CandidateProfile(
+        full_name="Broad Match Candidate",
+        target_roles=["Python Backend Engineer"],
+        preferred_countries=["India"],
+        preferred_work_modes=["remote"],
+    )
+    company = Company(
+        name="Many Jobs Labs",
+        normalized_name=normalize_company_name("Many Jobs Labs"),
+    )
+    source = JobSource(
+        name="Many Jobs Manual",
+        source_type="manual",
+        base_url="https://many-jobs.example/jobs",
+    )
+    db_session.add_all([candidate, company, source])
+    db_session.flush()
+    postings = [
+        JobPosting(
+            company_id=company.id,
+            source_id=source.id,
+            external_id=f"many-{index}",
+            title="Python Backend Engineer",
+            canonical_url=f"https://many-jobs.example/jobs/{index}",
+            country="India",
+            work_mode="remote",
+            status="active",
+            raw_payload={},
+        )
+        for index in range(25)
+    ]
+    db_session.add_all(postings)
+    db_session.commit()
+
+    app.dependency_overrides[get_db] = lambda: iter([db_session])
+    try:
+        with TestClient(app) as client:
+            response = client.get(f"/api/v1/candidates/{candidate.id}/matches")
+        assert response.status_code == 200
+        assert len(response.json()["matches"]) == 25
+        assert response.json()["excluded_jobs"] == []
+    finally:
+        app.dependency_overrides.pop(get_db, None)
