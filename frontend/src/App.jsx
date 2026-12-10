@@ -147,9 +147,14 @@ function App() {
       application_url: applicationUrl || null
     });
     await refresh();
+    const hasPerApplicationOverride = application.application_url
+      && application.application_url !== application.job.canonical_url
+      && application.application_url !== (application.job.application_url || null);
     setSelectedApplication(current => current?.id === application.id ? {
       ...current,
-      application_url: result.application_url || application.job.canonical_url,
+      application_url: hasPerApplicationOverride
+        ? application.application_url
+        : result.application_url || application.job.canonical_url,
       job: {
         ...current.job,
         application_url: result.application_url,

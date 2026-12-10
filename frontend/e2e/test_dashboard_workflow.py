@@ -569,7 +569,10 @@ def test_discover_explains_match_and_separates_fresher_exclusions():
             return fulfill(route, match_report)
         if path.endswith("/api/v1/applications") and method == "POST":
             applications_created.append(req.post_data_json)
-            return fulfill(route, {"id": "app-1", "application_url": req.post_data_json.get("application_url")})
+            return fulfill(route, {
+                "id": "app-1",
+                "application_url": req.post_data_json.get("application_url"),
+            })
         if path.endswith("/api/v1/system/providers") and method == "GET":
             return fulfill(route, {"default_provider": "ollama"})
         if path.endswith("/api/v1/discovery-sources") and method == "GET":
@@ -617,6 +620,7 @@ def test_discover_explains_match_and_separates_fresher_exclusions():
                     "href", "https://boards.greenhouse.io/match-labs/jobs/1/apply"
                 )
                 page.get_by_role("button", name="Track job").click()
+                expect(page.get_by_text("Job added to your tracker")).to_be_visible()
                 assert applications_created[0]["application_url"] == matched_job["application_url"]
 
                 page.get_by_role("button", name="Excluded").click()

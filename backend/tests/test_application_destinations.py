@@ -148,3 +148,57 @@ def test_provider_domain_classification_is_informational():
         "application_provider": None,
         "application_destination_type": "not_provided",
     }
+
+
+
+def test_phase20_raw_payload_destination_is_promoted_when_typed_field_is_absent(db_session):
+    """Old manual-capture payloads remain usable after the typed destination migration."""
+    client = _client(db_session)
+    try:
+        candidate = client.post(
+            "/api/v1/candidates",
+            json={"full_name": "Legacy Destination Candidate"},
+        )
+        assert candidate.status_code == 201, candidate.text
+        response = client.post(
+            "/api/v1/jobs/ingest",
+            json={
+                "company": {"name": "Legacy Destination Labs"},
+                "source": {
+                    "name": "Legacy LinkedIn capture",
+                    "source_type": "manual",
+                    "base_url": "https://www.linkedin.com",
+                },
+                "job": {
+                    "title": "AI Engineer",
+                    "canonical_url": "https://www.linkedin.com/jobs/view/legacy-1",
+                    "raw_payload": {
+                        "captured_manually": True,
+                        "external_application_url": "https://jobs.ashbyhq.com/acme/legacy-1",
+                    },
+                },
+            },
+        )
+        assert response.status_code == 201, response.text
+        assert response.json()["job"]["application_url"] == (
+            "https://jobs.ashbyhq.com/acme/legacy-1"
+        )
+        assert response.json()["job"]["application_provider"] == "ashby"
+    finally:
+        client.close()
+        app.dependency_overrides.pop(get_db, None)
+
+
+def test_destination_api_rejects_loopback_target(db_session):
+    client = _client(db_session)
+    try:
+        _, job = _create_candidate_and_job(client)
+        response = client.post(
+            f"/api/v1/jobs/{job['id']}/application-destination",
+            json={"application_url": "http://127.0.0.1:8000/internal"},
+        )
+        assert response.status_code == 422
+        assert "private or reserved IP" in response.json()["detail"]
+    finally:
+        client.close()
+        app.dependency_overrides.pop(get_db, None)

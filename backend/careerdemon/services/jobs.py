@@ -6,9 +6,9 @@ from urllib.parse import urlsplit, urlunsplit
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from careerdemon.services.application_destination import normalize_application_url
 from careerdemon.database.models import Company, JobPosting, JobSource
 from careerdemon.schemas.jobs import JobIngestRequest
+from careerdemon.services.application_destination import normalize_application_url
 
 
 def normalize_company_name(value: str) -> str:
