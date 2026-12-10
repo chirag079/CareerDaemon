@@ -3,7 +3,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
 ATSProvider = Literal[
     "greenhouse", "lever", "ashby", "smartrecruiters", "workable",
@@ -25,6 +25,7 @@ class DiscoverySourceUpdate(BaseModel):
 
 
 class DiscoverySourceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: UUID
     provider: ATSProvider
     company_name: str
