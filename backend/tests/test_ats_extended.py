@@ -140,6 +140,7 @@ def test_remotive_remote_jobs_feed_uses_actual_employer():
     assert jobs[0].company.name == "Remote Acme"
     assert jobs[0].source.source_type == "remotive"
     assert jobs[0].job.work_mode == "remote"
+    assert jobs[0].job.country is None
 
 
 def test_arbeitnow_public_feed_uses_per_job_company_and_remote_flag():
@@ -157,6 +158,7 @@ def test_arbeitnow_public_feed_uses_per_job_company_and_remote_flag():
     assert jobs[0].company.name == "Arbeit Acme"
     assert jobs[0].source.source_type == "arbeitnow"
     assert jobs[0].job.work_mode == "remote"
+    assert jobs[0].job.country is None
 
 
 def test_remoteok_public_feed_skips_metadata_row_and_normalizes_jobs():
@@ -175,3 +177,4 @@ def test_remoteok_public_feed_skips_metadata_row_and_normalizes_jobs():
     assert jobs[0].company.name == "Remote OK Acme"
     assert jobs[0].source.source_type == "remoteok"
     assert jobs[0].job.work_mode == "remote"
+    assert jobs[0].job.country is None
