@@ -54,7 +54,7 @@ def test_source_registry_rejects_duplicate_provider_board(db_session):
 
 
 def test_source_registry_sync_isolates_provider_failures(db_session, monkeypatch):
-    from careerdemon.api.discovery import FETCHERS
+    from careerdemon.api.recruiter_intelligence import FETCHERS
 
     def good(**kwargs):
         return []
