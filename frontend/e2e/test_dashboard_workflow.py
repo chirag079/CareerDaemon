@@ -705,7 +705,7 @@ def test_linkedin_jobs_posts_and_manual_portal_capture():
                 expect(page.locator(".portal-link-grid a")).to_have_count(8)
 
                 page.get_by_placeholder("Company name").fill("Example Labs")
-                page.get_by_placeholder("Applied AI Engineer").fill("Applied AI Engineer")
+                page.get_by_placeholder("Applied AI Engineer", exact=True).fill("Applied AI Engineer")
                 page.get_by_placeholder("https://www.linkedin.com/jobs/view/...").fill(
                     "https://www.linkedin.com/jobs/view/123456"
                 )
