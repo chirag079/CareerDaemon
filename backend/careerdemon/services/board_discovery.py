@@ -146,22 +146,43 @@ def verify_board_reference(
         "greenhouse": f"https://boards-api.greenhouse.io/v1/boards/{board_id}/jobs",
         "lever": f"https://api.lever.co/v0/postings/{board_id}?mode=json",
         "ashby": f"https://api.ashbyhq.com/posting-api/job-board/{board_id}",
+        "smartrecruiters": f"https://api.smartrecruiters.com/v1/companies/{board_id}/postings?limit=1",
+        "workable": f"https://apply.workable.com/api/v1/widget/accounts/{board_id}?details=true",
+        "recruitee": f"https://{board_id}.recruitee.com/api/offers/",
+        "personio": f"https://{board_id}.jobs.personio.de/xml?language=en",
+        "teamtailor": f"https://{board_id}.teamtailor.com/jobs.rss",
+        "breezy": f"https://{board_id}.breezy.hr/json",
     }
     try:
         response = http.get(urls[provider], follow_redirects=False)
         status = response.status_code
         if status != 200:
             return BoardVerification(False, status, None, "Provider did not confirm this board.")
-        payload = response.json()
-        if provider == "greenhouse":
-            valid = isinstance(payload, dict) and isinstance(payload.get("jobs"), list)
-            count = len(payload.get("jobs", [])) if valid else None
-        elif provider == "lever":
-            valid = isinstance(payload, list)
-            count = len(payload) if valid else None
+        if provider in {"personio", "teamtailor"}:
+            import xml.etree.ElementTree as ET
+
+            root = ET.fromstring(response.text)
+            rows = root.findall(".//position") if provider == "personio" else root.findall(".//item")
+            valid = root.tag.casefold() in {"workzag", "positions", "rss", "feed"} or bool(rows)
+            count = len(rows) if valid else None
         else:
-            valid = isinstance(payload, dict) and isinstance(payload.get("jobs"), list)
-            count = len(payload.get("jobs", [])) if valid else None
+            payload = response.json()
+            if provider == "lever":
+                valid = isinstance(payload, list)
+                count = len(payload) if valid else None
+            elif provider == "breezy":
+                valid = isinstance(payload, list)
+                count = len(payload) if valid else None
+            else:
+                key = {
+                    "greenhouse": "jobs",
+                    "ashby": "jobs",
+                    "smartrecruiters": "content",
+                    "workable": "jobs",
+                    "recruitee": "offers",
+                }[provider]
+                valid = isinstance(payload, dict) and isinstance(payload.get(key), list)
+                count = len(payload.get(key, [])) if valid else None
         return BoardVerification(
             verified=valid,
             http_status=status,
