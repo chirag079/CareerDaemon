@@ -115,7 +115,10 @@ def test_candidate_job_matches_include_score_and_explanations(db_session):
             assert match["job"]["external_id"] == "match-1"
             assert match["match_score"] == 87
             assert match["match_explanation"].startswith("87/100:")
-            assert any("Experience: Experience requirement not stated" == reason for reason in match["reasons"])
+            assert any(
+                reason == "Experience: Experience requirement not stated"
+                for reason in match["reasons"]
+            )
             assert match["matched_roles"] == ["Applied AI Engineer"]
             assert set(match["matched_skills"]) == {"Python", "FastAPI"}
             assert any("Country matches" in reason for reason in match["reasons"])
