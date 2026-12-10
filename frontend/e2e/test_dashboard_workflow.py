@@ -337,16 +337,19 @@ def test_source_registry_dashboard_register_toggle_sync_and_delete() -> None:
 
                 page.get_by_role("button", name="Source registry").click()
                 expect(page.get_by_role("heading", name="Source registry.")).to_be_visible()
-                page.get_by_label("ATS PROVIDER").select_option("greenhouse")
-                page.get_by_label("COMPANY NAME").fill("Example Labs")
-                page.get_by_label("BOARD ID / SLUG").fill("examplelabs")
+                def field(label: str):
+                    return page.locator(".source-form .field").filter(has_text=label)
+
+                field("ATS PROVIDER").locator("select").select_option("greenhouse")
+                field("COMPANY NAME").locator("input").fill("Example Labs")
+                field("BOARD ID / SLUG").locator("input").fill("examplelabs")
                 page.get_by_role("button", name="Register source").click()
                 expect(page.get_by_text("Example Labs", exact=True)).to_be_visible()
                 expect(page.get_by_text("greenhouse · examplelabs · India")).to_be_visible()
 
-                page.get_by_role("button", name="Disable").click()
+                page.get_by_role("button", name="Disable", exact=True).click()
                 expect(page.get_by_text("Disabled", exact=True)).to_be_visible()
-                page.get_by_role("button", name="Enable").click()
+                page.get_by_role("button", name="Enable", exact=True).click()
                 expect(page.get_by_text("Enabled", exact=True)).to_be_visible()
 
                 page.get_by_role("button", name="Sync enabled sources").click()
