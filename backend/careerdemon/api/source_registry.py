@@ -108,12 +108,15 @@ def sync_enabled_sources(
             outcomes.append(outcome)
             continue
         try:
+            identifier = (
+                {"greenhouse": "board_token", "lever": "site"}.get(source.provider, "board_id")
+            )
             jobs = fetcher(
                 company_name=source.company_name,
-                board_id=source.board_id,
                 country=source.country,
                 company_website_url=source.company_website_url,
                 careers_url=source.careers_url,
+                **{identifier: source.board_id},
             )
             created = updated = 0
             for job in jobs:
