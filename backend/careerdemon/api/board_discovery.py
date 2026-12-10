@@ -14,7 +14,11 @@ from sqlalchemy.orm import Session
 from careerdemon.database.models import BoardDiscoveryCandidate, DiscoverySource
 from careerdemon.database.session import get_db
 from careerdemon.schemas.board_discovery import BoardCandidateRead, BoardDiscoveryRequest
-from careerdemon.services.board_discovery import discover_board_references, verify_board_reference
+from careerdemon.services.board_discovery import (
+    BoardVerification,
+    discover_board_references,
+    verify_board_reference,
+)
 
 router = APIRouter(prefix="/api/v1/board-discovery", tags=["ATS board discovery"])
 
@@ -61,7 +65,6 @@ def discover_boards(
             verified = verify_board_reference(reference.provider, reference.board_id)
         except Exception:
             # Provider failures are isolated; a candidate is never trusted by default.
-            from careerdemon.services.board_discovery import BoardVerification
             verified = BoardVerification(
                 False, None, None, "Could not verify this board with its provider API."
             )
