@@ -162,7 +162,7 @@ def verify_board_reference(
 
             root = ET.fromstring(response.text)
             rows = root.findall(".//position") if provider == "personio" else root.findall(".//item")
-            valid = root.tag.casefold() in {"workzag", "positions", "rss", "feed"} or bool(rows)
+            valid = root.tag.casefold() in {"workzag", "workzag-jobs", "positions", "rss", "feed"} or bool(rows)
             count = len(rows) if valid else None
         else:
             payload = response.json()
