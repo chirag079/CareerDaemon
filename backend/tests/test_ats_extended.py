@@ -70,7 +70,8 @@ def test_recruitee_adapter_normalizes_public_offers():
 def test_personio_xml_feed_is_normalized():
     xml = """<workzag-jobs><position><id>p-1</id><name>Data Engineer</name>
     <jobUrl>https://acme.jobs.personio.com/job/1</jobUrl><office>Berlin</office>
-    <jobDescriptions><jobDescription><value>Build pipelines</value></jobDescription></jobDescriptions>
+    <jobDescriptions><jobDescription><value>Build pipelines</value></jobDescription>
+    </jobDescriptions>
     </position></workzag-jobs>"""
     requests = []
     client = _client(xml, requests, "application/xml")
