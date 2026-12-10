@@ -19,6 +19,14 @@ from careerdemon.schemas.discovery import (
 )
 from careerdemon.services.ashby import fetch_ashby_jobs
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
+from careerdemon.services.ats_extended import (
+    fetch_breezy_jobs,
+    fetch_personio_jobs,
+    fetch_recruitee_jobs,
+    fetch_smartrecruiters_jobs,
+    fetch_teamtailor_jobs,
+    fetch_workable_jobs,
+)
 from careerdemon.services.jobs import ingest_job
 from careerdemon.services.verification import verify_job_url
 
@@ -28,6 +36,12 @@ FETCHERS: dict[str, Callable] = {
     "greenhouse": fetch_greenhouse_jobs,
     "lever": fetch_lever_jobs,
     "ashby": fetch_ashby_jobs,
+    "smartrecruiters": fetch_smartrecruiters_jobs,
+    "workable": fetch_workable_jobs,
+    "recruitee": fetch_recruitee_jobs,
+    "personio": fetch_personio_jobs,
+    "teamtailor": fetch_teamtailor_jobs,
+    "breezy": fetch_breezy_jobs,
 }
 
 
