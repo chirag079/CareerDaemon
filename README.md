@@ -342,3 +342,16 @@ The LinkedIn & portals workspace provides:
 All portal imports remain reviewable. CareerDaemon does not submit applications or send recruiter messages automatically.
 
 Three additional global remote-job feeds are also supported in the same registry: Remotive, Arbeitnow and Remote OK. Register each with board ID `all`; these feeds supply the actual employer name per posting and are not company-specific ATS boards.
+
+
+## Phase 20: preserve external application destinations
+
+The LinkedIn & portals manual-capture workflow now stores the original public posting URL and an optional external application URL separately in the job's `raw_payload`:
+
+- `original_posting_url` preserves the LinkedIn post/listing or portal page used as the discovery source.
+- `external_application_url` preserves the employer or ATS destination reached through the listing's Apply action.
+- The destination is optional and must be an absolute HTTP(S) URL. CareerDaemon does not navigate to it, fill forms, upload documents or submit applications in this phase.
+- The UI labels the external destination as optional and explicitly asks users to enter the employer/ATS Apply URL, not a guessed URL.
+- The browser regression test verifies that both URLs survive ingestion as separate provenance fields.
+
+This separation is a prerequisite for a future application-execution subsystem: the source page remains auditable while the actual application destination can be inspected and classified independently. It does not imply that the destination has been verified or that the application is complete.
