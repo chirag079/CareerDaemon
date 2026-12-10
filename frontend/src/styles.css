@@ -55,3 +55,17 @@
 .board-candidate .source-actions .primary-button,.board-candidate .source-actions .secondary-button{font-size:9px;padding:8px 10px}
 .board-candidates-panel .panel-heading select{background:#0d1526;border:1px solid #33425c;border-radius:7px;color:#e7ecf7;padding:8px;font-size:10px}
 @media(max-width:700px){.board-candidate{flex-wrap:wrap}.board-candidate .source-actions{width:100%}}
+
+/* Phase 18 — match transparency and fresher eligibility */
+.match-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.match-summary>div{display:flex;align-items:baseline;gap:9px;padding:13px 15px;border:1px solid #2a3852;border-radius:10px;background:#111a2d}
+.match-summary b{font:700 20px Manrope;color:#e8edfa}.match-summary span{font-size:10px;color:#99a6bd}
+.match-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:15px 0 8px}
+.match-tabs button{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #2c3953;background:#121c30;color:#9ca9c0;border-radius:8px;font-size:10px}
+.match-tabs button.active{border-color:#7569c4;background:#28264e;color:#d3c8ff}
+.match-tabs button span{font:10px "DM Mono";color:#d9def0}
+.match-method{font-size:10px;line-height:1.55;color:#8291aa;margin:8px 0 14px}
+.excluded-score,.review-score{font:600 9px "DM Mono";padding:5px 7px;border-radius:6px}
+.excluded-score{background:#382d24;color:#f0bd80}.review-score{background:#27354b;color:#b8c8df}
+.match-exclusion{font-size:10px;line-height:1.45;color:#f0bd80;margin:6px 0}
+@media(max-width:560px){.match-summary{grid-template-columns:1fr}.match-summary>div{justify-content:space-between}}
