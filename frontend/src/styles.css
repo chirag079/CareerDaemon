@@ -69,3 +69,16 @@
 .excluded-score{background:#382d24;color:#f0bd80}.review-score{background:#27354b;color:#b8c8df}
 .match-exclusion{font-size:10px;line-height:1.45;color:#f0bd80;margin:6px 0}
 @media(max-width:560px){.match-summary{grid-template-columns:1fr}.match-summary>div{justify-content:space-between}}
+
+/* Phase 19 — multi-channel job discovery */
+.linkedin-search-panel .form-grid{margin-top:16px}
+.linkedin-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+.linkedin-actions a{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.linkedin-tips{padding-left:20px;color:#9aa8c0;font-size:11px;line-height:1.8;margin:12px 0 0}
+.portal-link-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.portal-link-card{display:flex;flex-direction:column;gap:7px;padding:14px;border:1px solid #293852;background:#111b2e;border-radius:10px;text-decoration:none;color:#e5eaf5;min-height:105px}
+.portal-link-card b{font-size:12px}.portal-link-card small{font-size:10px;color:#91a0b8;line-height:1.5;flex:1}
+.portal-link-card span{font-size:10px;color:#a99af7;display:flex;align-items:center;gap:6px}
+.manual-capture-panel textarea{width:100%;resize:vertical}
+@media(max-width:900px){.portal-link-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.portal-link-grid{grid-template-columns:1fr}.linkedin-actions{flex-direction:column}.linkedin-actions a{justify-content:center}}
