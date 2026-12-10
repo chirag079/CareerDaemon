@@ -62,8 +62,12 @@ def test_source_registry_sync_isolates_provider_failures(db_session, monkeypatch
     def broken(**kwargs):
         raise RuntimeError("upstream outage")
 
-    good_source = DiscoverySource(provider="breezy", company_name="Good Co", board_id="good", enabled=True)
-    bad_source = DiscoverySource(provider="workable", company_name="Broken Co", board_id="broken", enabled=True)
+    good_source = DiscoverySource(
+        provider="breezy", company_name="Good Co", board_id="good", enabled=True
+    )
+    bad_source = DiscoverySource(
+        provider="workable", company_name="Broken Co", board_id="broken", enabled=True
+    )
     db_session.add_all([good_source, bad_source])
     db_session.commit()
     monkeypatch.setitem(FETCHERS, "breezy", (good, "board_id"))
