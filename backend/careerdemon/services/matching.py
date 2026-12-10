@@ -54,12 +54,23 @@ def _is_senior_title(title: str) -> bool:
 
 
 def _exceeds_fresher_experience(job: JobPosting) -> bool:
-    """Reject postings whose stated minimum experience exceeds the fresher cap."""
-    if job.experience_min_years is not None:
-        return job.experience_min_years > MAX_FRESHER_EXPERIENCE_YEARS
+    """Reject a role only when its stated minimum exceeds the fresher experience cap."""
     return (
-        job.experience_max_years is not None
-        and job.experience_max_years > MAX_FRESHER_EXPERIENCE_YEARS
+        job.experience_min_years is not None
+        and job.experience_min_years > MAX_FRESHER_EXPERIENCE_YEARS
+    )
+
+
+def _experience_reason(job: JobPosting) -> str:
+    """Explain the experience range without interpreting a range's maximum as a minimum."""
+    if job.experience_min_years is None and job.experience_max_years is None:
+        return "Experience requirement not stated"
+    if job.experience_min_years is None:
+        return f"Up to {job.experience_max_years:g} years listed; minimum not stated"
+    if job.experience_max_years is None:
+        return f"Minimum {job.experience_min_years:g} years listed"
+    return (
+        f"{job.experience_min_years:g}–{job.experience_max_years:g} years listed"
     )
 
 
@@ -152,14 +163,25 @@ def get_candidate_job_matches(
         location_score = (10 if country_match else 0) + (10 if mode_match else 0)
 
         reasons = []
+        reasons.append("Experience: " + _experience_reason(job))
         if role_hits:
             reasons.append("Role matches target role: " + ", ".join(role_hits))
+        else:
+            reasons.append("Target-role title match not found; score is based on other evidence")
         if matched_skills:
             reasons.append("Matching skills: " + ", ".join(matched_skills))
         if country_match:
             reasons.append(f"Country matches preference: {job.country}")
+        elif job.country:
+            reasons.append(f"Country does not match saved preferences: {job.country}")
+        else:
+            reasons.append("Country not stated")
         if mode_match:
             reasons.append(f"Work mode matches preference: {job.work_mode}")
+        elif job.work_mode:
+            reasons.append(f"Work mode does not match saved preferences: {job.work_mode}")
+        else:
+            reasons.append("Work mode not stated")
         if not reasons:
             reasons.append("No direct profile match found; review the job manually.")
 
