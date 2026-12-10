@@ -114,7 +114,9 @@ def discover_boards(
             session.refresh(candidate)
     except IntegrityError as exc:
         session.rollback()
-        raise HTTPException(status_code=409, detail="A discovered board was saved concurrently.") from exc
+        raise HTTPException(
+            status_code=409, detail="A discovered board was saved concurrently."
+        ) from exc
     return [_read(candidate) for candidate in results]
 
 

@@ -12,9 +12,13 @@ import httpx
 from careerdemon.services.ats import DEFAULT_TIMEOUT_SECONDS, USER_AGENT
 
 PROVIDERS = {
-    "greenhouse": re.compile(r"(?:boards\.greenhouse\.io|job-boards\.greenhouse\.io)/([A-Za-z0-9_-]+)", re.I),
+    "greenhouse": re.compile(
+        r"(?:boards\.greenhouse\.io|job-boards\.greenhouse\.io)/([A-Za-z0-9_-]+)", re.I
+    ),
     "lever": re.compile(r"(?:jobs|api)\.lever\.co/(?:postings/)?([A-Za-z0-9_-]+)", re.I),
-    "ashby": re.compile(r"(?:jobs|api)\.ashbyhq\.com/(?:posting-api/job-board/)?([A-Za-z0-9_-]+)", re.I),
+    "ashby": re.compile(
+        r"(?:jobs|api)\.ashbyhq\.com/(?:posting-api/job-board/)?([A-Za-z0-9_-]+)", re.I
+    ),
 }
 
 
@@ -93,7 +97,6 @@ def discover_board_references(
     for provider, pattern in PROVIDERS.items():
         for match in pattern.finditer(html):
             board_id = match.group(1)
-            excerpt = html[max(0, match.start() - 100):min(len(html), match.end() + 100)]
             raw_url = match.group(0)
             if provider == "greenhouse":
                 board_url = f"https://boards.greenhouse.io/{board_id}"
@@ -150,10 +153,16 @@ def verify_board_reference(
             verified=valid,
             http_status=status,
             job_count=count,
-            note="Public provider API confirmed the board." if valid else "Provider response shape was unexpected.",
+            note=(
+                "Public provider API confirmed the board."
+                if valid
+                else "Provider response shape was unexpected."
+            ),
         )
     except (httpx.HTTPError, ValueError):
-        return BoardVerification(False, None, None, "Could not verify this board with its provider API.")
+        return BoardVerification(
+            False, None, None, "Could not verify this board with its provider API."
+        )
     finally:
         if owns_client:
             http.close()

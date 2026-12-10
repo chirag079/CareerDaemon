@@ -136,7 +136,10 @@ def test_discovered_board_can_be_promoted_to_registry(db_session, monkeypatch):
         "discover_board_references",
         lambda url: [
             BoardReference(
-                "greenhouse", "acme", "https://boards.greenhouse.io/acme", "boards.greenhouse.io/acme"
+                "greenhouse",
+                "acme",
+                "https://boards.greenhouse.io/acme",
+                "boards.greenhouse.io/acme",
             )
         ],
     )

@@ -467,15 +467,20 @@ def test_board_discovery_workspace_verifies_and_promotes_with_explicit_action():
 
                 page.get_by_role("button", name="Find company boards").click()
                 expect(page.get_by_role("heading", name="Find company boards.")).to_be_visible()
-                page.get_by_label("COMPANY NAME").fill("Acme")
-                page.get_by_label("PUBLIC CAREERS PAGE URL").fill("https://acme.example/careers")
+                def field(label: str):
+                    return page.locator("form .field").filter(has_text=label)
+
+                field("COMPANY NAME").locator("input").fill("Acme")
+                field("PUBLIC CAREERS PAGE URL").locator("input").fill(
+                    "https://acme.example/careers"
+                )
                 page.get_by_role("button", name="Inspect and verify boards").click()
                 expect(page.get_by_text("Public provider API confirmed the board.")).to_be_visible()
                 expect(page.get_by_text("Provider verified")).to_be_visible()
                 assert not registered
 
                 page.get_by_role("button", name="Add to registry").click()
-                expect(page.get_by_text("Board candidate added to your source registry.")).to_be_visible()
+                expect(page.get_by_text("Verified board added to your source registry.")).to_be_visible()
                 assert registered and registered[0]["board_id"] == "acme"
             finally:
                 browser.close()
