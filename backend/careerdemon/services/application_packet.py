@@ -30,13 +30,13 @@ class PacketState(TypedDict, total=False):
 
 
 def _match_job(state: PacketState) -> dict:
-    matches = get_candidate_job_matches(
+    report = get_candidate_job_matches(
         state["session"], state["candidate"].id, limit=100
     )
     match = next(
-        (item for item in matches or [] if item.job.id == state["job"].id),
+        (item for item in report.matches if item.job.id == state["job"].id),
         None,
-    )
+    ) if report is not None else None
     if match is None:
         return {
             "status": "not_matched",
