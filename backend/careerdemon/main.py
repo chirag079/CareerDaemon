@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from careerdemon import __version__
 from careerdemon.api.discovery import router as discovery_router
+from careerdemon.api.board_discovery import router as board_discovery_router
 from careerdemon.api.recruiter_intelligence import router as recruiter_intelligence_router
 from careerdemon.config import Settings, get_settings
 from careerdemon.database.health import check_database_connection
@@ -107,6 +108,7 @@ app = FastAPI(
     description="Local-first AI job discovery and application assistant.",
 )
 app.include_router(discovery_router)
+app.include_router(board_discovery_router)
 app.include_router(recruiter_intelligence_router)
 
 allowed_browser_origins = tuple(
