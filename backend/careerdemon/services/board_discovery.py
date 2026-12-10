@@ -66,7 +66,7 @@ def discover_board_references(
         follow_redirects=True,
     )
     try:
-        response = http.get(url)
+        response = http.get(url, follow_redirects=False)
         response.raise_for_status()
         html = response.text[:2_000_000]
         final_url = urlparse(str(response.url))
