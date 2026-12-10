@@ -66,6 +66,9 @@ def test_discover_save_track_and_review_application_history() -> None:
         "write_requests": [],
     }
 
+    def log(message: str) -> None:
+        print(f"[dashboard-e2e] {message}", flush=True)
+
     def fulfill(route, payload, status: int = 200) -> None:
         route.fulfill(
             status=status,
@@ -136,13 +139,24 @@ def test_discover_save_track_and_review_application_history() -> None:
         return fulfill(route, {"detail": f"Unhandled test API request: {method} {path}"}, 404)
 
     server = subprocess.Popen(
-        ["npm", "run", "dev", "--", "--host", "127.0.0.1", "--port", "5173", "--strictPort"],
+        [
+            "npm",
+            "run",
+            "dev",
+            "--",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "5173",
+            "--strictPort",
+        ],
         cwd=FRONTEND,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.STDOUT,
     )
     try:
-        for _ in range(60):
+        log("Waiting for Vite dev server.")
+        for _ in range(30):
             try:
                 urllib.request.urlopen(BASE_URL, timeout=1).close()
                 break
@@ -151,45 +165,63 @@ def test_discover_save_track_and_review_application_history() -> None:
                     raise AssertionError("Vite server exited before becoming ready.")
                 time.sleep(1)
         else:
-            raise AssertionError("Vite server did not become ready.")
+            raise AssertionError("Vite server did not become ready within 30 seconds.")
 
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch()
-            page = browser.new_page()
-            page.set_default_timeout(10_000)
-            page.set_default_navigation_timeout(15_000)
-            page.add_init_script(
-                f"localStorage.setItem('careerdemon.candidateId', '{CANDIDATE_ID}')"
-            )
-            page.route("**/health", api_stub)
-            page.route("**/api/**", api_stub)
-            page.goto(BASE_URL, wait_until="domcontentloaded")
+            browser = None
+            try:
+                log("Launching Chromium.")
+                browser = playwright.chromium.launch()
+                page = browser.new_page()
+                page.set_default_timeout(10_000)
+                page.set_default_navigation_timeout(15_000)
+                page.add_init_script(
+                    f"localStorage.setItem('careerdemon.candidateId', '{CANDIDATE_ID}')"
+                )
+                page.route("**/health", api_stub)
+                page.route("**/api/**", api_stub)
 
-            expect(page.get_by_role("heading", name="Good to see you, Test")).to_be_visible()
+                log("Opening dashboard.")
+                page.goto(BASE_URL, wait_until="domcontentloaded")
+                expect(page.get_by_role("heading", name="Good to see you, Test")).to_be_visible()
 
-            page.get_by_role("button", name="Discover jobs").click()
-            expect(page.get_by_role("heading", name="Find your next role.")).to_be_visible()
-            expect(page.get_by_text("Applied AI Engineer", exact=True)).to_be_visible()
-            page.get_by_role("button", name="Track job").click()
-            expect(page.get_by_text("Job added to your tracker")).to_be_visible()
+                log("Opening job discovery.")
+                page.get_by_role("button", name="Discover jobs").click()
+                expect(page.get_by_role("heading", name="Find your next role.")).to_be_visible()
+                expect(page.get_by_text("Applied AI Engineer", exact=True)).to_be_visible()
 
-            page.get_by_role("button", name="Applications").click()
-            card = page.locator(".application-card").filter(has_text="Applied AI Engineer")
-            expect(card).to_be_visible()
-            card.click()
-            detail = page.locator(".detail-modal")
-            expect(detail.get_by_role("heading", name="Status history")).to_be_visible()
-            expect(detail.get_by_text("Added as saved")).to_be_visible()
+                log("Saving discovered job.")
+                page.get_by_role("button", name="Track job").click()
+                expect(page.get_by_text("Job added to your tracker")).to_be_visible()
 
-            detail.locator(".detail-row select").select_option("interview")
-            expect(page.get_by_text("Application status updated")).to_be_visible()
-            expect(detail.get_by_text("saved → interview")).to_be_visible()
+                log("Opening application tracker and history.")
+                page.get_by_role("button", name="Applications").click()
+                card = page.locator(".application-card").filter(
+                    has_text="Applied AI Engineer"
+                )
+                expect(card).to_be_visible()
+                card.click()
+                detail = page.locator(".detail-modal")
+                expect(
+                    detail.get_by_role("heading", name="Status history")
+                ).to_be_visible()
+                expect(detail.get_by_text("Added as saved")).to_be_visible()
 
-            assert [kind for kind, _ in state["write_requests"]] == ["save", "status"]
-            browser.close()
+                log("Changing application status to interview.")
+                detail.locator(".detail-row select").select_option("interview")
+                expect(page.get_by_text("Application status updated")).to_be_visible()
+                expect(detail.get_by_text("saved → interview")).to_be_visible()
+
+                assert [kind for kind, _ in state["write_requests"]] == ["save", "status"]
+                log("Workflow passed; only explicit save and status writes were recorded.")
+            finally:
+                if browser is not None:
+                    browser.close()
     finally:
+        log("Stopping Vite dev server.")
         server.terminate()
         try:
             server.wait(timeout=10)
         except subprocess.TimeoutExpired:
             server.kill()
+            server.wait(timeout=5)
