@@ -406,9 +406,11 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
     event.preventDefault();
     setSaving(true);setError("");setNotice("");
     try {
+      const captureOrigin = new URL(capture.url).origin;
       const sourceName = capture.source === "linkedin_post" ? "LinkedIn Posts (manual capture)" :
-        capture.source === "linkedin_job" ? "LinkedIn Jobs (manual capture)" : capture.source + " (manual capture)";
-      const sourceUrl = capture.source.startsWith("linkedin") ? "https://www.linkedin.com" : new URL(capture.url).origin;
+        capture.source === "linkedin_job" ? "LinkedIn Jobs (manual capture)" :
+        capture.source + " · " + new URL(capture.url).hostname + " (manual capture)";
+      const sourceUrl = capture.source.startsWith("linkedin") ? "https://www.linkedin.com" : captureOrigin;
       await post("/api/v1/jobs/ingest",{
         company:{name:capture.company.trim()},
         source:{name:sourceName,source_type:"manual",base_url:sourceUrl},
