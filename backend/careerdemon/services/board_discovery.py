@@ -19,6 +19,13 @@ PROVIDERS = {
     "ashby": re.compile(
         r"(?:jobs|api)\.ashbyhq\.com/(?:posting-api/job-board/)?([A-Za-z0-9_-]+)", re.I
     ),
+
+    "smartrecruiters": re.compile(r"jobs\\.smartrecruiters\\.com/([A-Za-z0-9_-]+)", re.I),
+    "workable": re.compile(r"apply\\.workable\\.com/([A-Za-z0-9_-]+)", re.I),
+    "recruitee": re.compile(r"https?://([A-Za-z0-9_-]+)\\.recruitee\\.com", re.I),
+    "personio": re.compile(r"https?://([A-Za-z0-9_-]+)\\.jobs\\.personio\\.(?:de|com)", re.I),
+    "teamtailor": re.compile(r"https?://([A-Za-z0-9_-]+)\\.teamtailor\\.com", re.I),
+    "breezy": re.compile(r"https?://([A-Za-z0-9_-]+)\\.breezy\\.hr", re.I),
 }
 
 
