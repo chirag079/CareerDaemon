@@ -14,7 +14,8 @@ const NAV = [
   { id: "approvals", label: "Approval centre", icon: FileCheck2 },
   { id: "profile", label: "My profile", icon: UserRound },
   { id: "sources", label: "Source registry", icon: RadioTower },
-  { id: "discover-sources", label: "Find company boards", icon: Search }
+  { id: "discover-sources", label: "Find company boards", icon: Search },
+  { id: "linkedin", label: "LinkedIn & portals", icon: ExternalLink }
 ];
 const STATUSES = ["saved", "applied", "interview", "offer", "rejected", "withdrawn"];
 const initialFilters = { keyword: "", country: "", work_mode: "", role: "" };
@@ -207,6 +208,7 @@ function App() {
         {candidate && section === "profile" && <Profile candidate={candidate} editing={editingProfile} setEditing={setEditingProfile} form={profileForm} setForm={setProfileForm} onSave={saveProfile} busy={busy}/>}
         {candidate && section === "sources" && <SourceRegistry sources={discoverySources} setSources={setDiscoverySources} form={sourceForm} setForm={setSourceForm} syncResult={sourceSyncResult} setSyncResult={setSourceSyncResult} busy={busy} setBusy={setBusy} sourceBusyId={sourceBusyId} setSourceBusyId={setSourceBusyId} setError={setError} setNotice={setNotice}/>}
         {candidate && section === "discover-sources" && <BoardDiscoveryWorkspace form={boardDiscoveryForm} setForm={setBoardDiscoveryForm} candidates={boardCandidates} setCandidates={setBoardCandidates} sources={discoverySources} setSources={setDiscoverySources} busy={boardDiscoveryBusy} setBusy={setBoardDiscoveryBusy} setError={setError} setNotice={setNotice}/>}
+        {candidate && section === "linkedin" && <LinkedInDiscoveryWorkspace candidate={candidate} onImported={refresh} setError={setError} setNotice={setNotice}/>}
       </div>
     </main>
     {showProfile && <div className="modal-backdrop"><form className="modal profile-modal" onSubmit={saveProfile}><div className="modal-heading"><div><span className="eyebrow">LET'S GET STARTED</span><h2>Your candidate profile</h2><p>This is the source of truth for evidence-grounded AI drafts.</p></div><button type="button" className="icon-button" onClick={() => setShowProfile(false)}><X size={18}/></button></div><ProfileFields form={profileForm} setForm={setProfileForm}/><div className="modal-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? "Saving…" : "Save profile"} <ArrowUpRight size={16}/></button></div></form></div>}
@@ -338,7 +340,7 @@ function SourceRegistry({sources,setSources,form,setForm,syncResult,setSyncResul
     <div className="content-grid source-layout">
       <section className="panel"><div className="panel-heading"><div><h3>Register a company board</h3><p>Use its public ATS board identifier, not a URL.</p></div><Plus size={18} className="muted-icon"/></div>
         <form className="form-grid source-form" onSubmit={register}>
-          <div className="field"><label>ATS PROVIDER</label><select value={form.provider} onChange={e=>setForm({...form,provider:e.target.value})}><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option><option value="ashby">Ashby</option></select></div>
+          <div className="field"><label>ATS PROVIDER</label><select value={form.provider} onChange={e=>setForm({...form,provider:e.target.value})}><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option><option value="ashby">Ashby</option><option value="smartrecruiters">SmartRecruiters</option><option value="workable">Workable</option><option value="recruitee">Recruitee</option><option value="personio">Personio</option><option value="teamtailor">Teamtailor</option><option value="breezy">Breezy HR</option><option value="remotive">Remotive (global remote)</option><option value="arbeitnow">Arbeitnow (global remote)</option><option value="remoteok">Remote OK (global remote)</option></select></div>
           <div className="field"><label>COUNTRY</label><input value={form.country} onChange={e=>setForm({...form,country:e.target.value})} placeholder="India"/></div>
           <div className="field"><label>COMPANY NAME</label><input required maxLength={240} value={form.company_name} onChange={e=>setForm({...form,company_name:e.target.value})} placeholder="Example Labs"/></div>
           <div className="field"><label>BOARD ID / SLUG</label><input required maxLength={180} value={form.board_id} onChange={e=>setForm({...form,board_id:e.target.value})} placeholder="examplelabs"/></div>
@@ -346,7 +348,7 @@ function SourceRegistry({sources,setSources,form,setForm,syncResult,setSyncResul
           <div className="field full"><label>CAREERS PAGE <small>Optional</small></label><input type="url" value={form.careers_url} onChange={e=>setForm({...form,careers_url:e.target.value})} placeholder="https://example.com/careers"/></div>
           <div className="field full"><button className="primary-button" type="submit" disabled={busy||!form.company_name.trim()||!form.board_id.trim()}><Plus size={16}/> Register source</button></div>
         </form>
-        <div className="source-provider-help"><b>Where do I find the board ID?</b><p>Greenhouse and Lever identifiers are commonly visible in their public hosted job-board URL. Ashby uses the public job board identifier in its hosted jobs URL. Register only boards you are authorized to access.</p></div>
+        <div className="source-provider-help"><b>Where do I find the board ID?</b><p>ATS board IDs are visible in the company’s public hosted careers URL. For global feeds Remotive, Arbeitnow and Remote OK, use board ID “all”. Register only public sources.</p></div>
       </section>
       <section className="panel"><div className="panel-heading"><div><h3>Registered companies</h3><p>{sources.length} sources · {enabledCount} enabled</p></div><button className="text-button" onClick={()=>execute(async()=>setSources(await get("/api/v1/discovery-sources")),"Sources refreshed")} disabled={busy}><RefreshCw size={14}/> Refresh</button></div>
         {sources.length ? <div className="source-list">{sources.map(source=><article className="source-card" key={source.id}>
@@ -358,10 +360,104 @@ function SourceRegistry({sources,setSources,form,setForm,syncResult,setSyncResul
     {syncResult && <section className="panel source-results"><div className="panel-heading"><div><h3>Latest sync report</h3><p>{syncResult.fetched} fetched · {syncResult.created} created · {syncResult.updated} updated · {syncResult.failed_sources} failed</p></div><CheckCircle2 size={18} className="muted-icon"/></div>
       {syncResult.sources?.length ? <div className="source-result-list">{syncResult.sources.map((item,index)=><div className="source-result" key={item.company_name+"-"+index}><div><b>{item.company_name}</b><small>{item.provider}</small></div><span>{item.error || item.fetched+" fetched · "+item.created+" new · "+item.updated+" updated"}</span></div>)}</div> : <Empty text="No enabled sources were available for sync."/>}
     </section>}
-    <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Public source registry.</b> Uses the public Greenhouse, Lever and Ashby board interfaces supported by the backend. It does not crawl login-protected portals or guess board IDs.</p></div>
+    <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Public source registry.</b> Uses public Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee, Personio, Teamtailor and Breezy HR feeds, plus public remote-job APIs from Remotive, Arbeitnow and Remote OK. It does not crawl login-protected portals or guess board IDs.</p></div>
   </>;
 }
 
+
+function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
+  const defaultRoles = (candidate.target_roles || []).slice(0,4).join(" OR ");
+  const [keywords,setKeywords] = useState(defaultRoles || "Applied AI Engineer OR Forward Deployed Engineer OR Software Engineer");
+  const [location,setLocation] = useState((candidate.preferred_countries || ["India"])[0] || "India");
+  const [posted,setPosted] = useState("week");
+  const [workMode,setWorkMode] = useState("any");
+  const [capture,setCapture] = useState({source:"linkedin_job",title:"",company:"",url:"",description:"",country:location,work_mode:""});
+  const [saving,setSaving] = useState(false);
+  const [showInstructions,setShowInstructions] = useState(true);
+  const query = keywords.trim();
+  const jobsUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (query) params.set("keywords",query);
+    if (location.trim()) params.set("location",location.trim());
+    if (posted !== "any") params.set("f_TPR",posted === "day" ? "r86400" : posted === "month" ? "r2592000" : "r604800");
+    if (workMode !== "any") params.set("f_WT",workMode === "remote" ? "2" : workMode === "hybrid" ? "3" : "1");
+    return "https://www.linkedin.com/jobs/search/?" + params.toString();
+  },[query,location,posted,workMode]);
+  const postsUrl = useMemo(() => "https://www.linkedin.com/search/results/content/?" + new URLSearchParams({
+    keywords: query ? query + ' (hiring OR "we are hiring" OR "job opening" OR vacancy)' : '"we are hiring" OR "job opening"',
+    origin:"GLOBAL_SEARCH_HEADER"
+  }).toString(),[query]);
+  const portalLinks = useMemo(() => {
+    const q = query || "entry level software engineer";
+    const loc = location.trim() || "India";
+    const google = site => "https://www.google.com/search?" + new URLSearchParams({q:"site:"+site+" "+q+" "+loc+" jobs"}).toString();
+    return [
+      {name:"Indeed India",url:"https://in.indeed.com/jobs?"+new URLSearchParams({q,l:loc}),note:"Job listings and employer application links"},
+      {name:"Naukri",url:google("naukri.com"),note:"Search indexed Naukri listings"},
+      {name:"Wellfound",url:google("wellfound.com/jobs"),note:"Startup roles and company applications"},
+      {name:"Instahyre",url:google("instahyre.com"),note:"Technology and product roles"},
+      {name:"Cutshort",url:google("cutshort.io"),note:"Startup and engineering openings"},
+      {name:"Foundit",url:google("foundit.in"),note:"India job listings"},
+      {name:"Remotive",url:"https://remotive.com/remote-jobs/search?"+new URLSearchParams({search:q}),note:"Remote-first roles"},
+      {name:"Jobicy",url:"https://jobicy.com/jobs?"+new URLSearchParams({search:q}),note:"Remote job listings"}
+    ];
+  },[query,location]);
+  const saveCapture = async event => {
+    event.preventDefault();
+    setSaving(true);setError("");setNotice("");
+    try {
+      const captureOrigin = new URL(capture.url).origin;
+      const sourceName = capture.source === "linkedin_post" ? "LinkedIn Posts (manual capture)" :
+        capture.source === "linkedin_job" ? "LinkedIn Jobs (manual capture)" :
+        capture.source + " · " + new URL(capture.url).hostname + " (manual capture)";
+      const sourceUrl = capture.source.startsWith("linkedin") ? "https://www.linkedin.com" : captureOrigin;
+      await post("/api/v1/jobs/ingest",{
+        company:{name:capture.company.trim()},
+        source:{name:sourceName,source_type:"manual",base_url:sourceUrl},
+        job:{title:capture.title.trim(),canonical_url:capture.url.trim(),description_text:capture.description.trim()||null,
+          country:capture.country.trim()||null,work_mode:capture.work_mode||null,raw_payload:{captured_manually:true,origin:capture.source}}
+      });
+      setCapture({...capture,title:"",company:"",url:"",description:""});
+      await onImported();
+      setNotice("Public job or hiring post added to CareerDaemon for matching and tracking.");
+    } catch(error) { setError(error.message || "Could not import this job reference."); }
+    finally { setSaving(false); }
+  };
+  return <>
+    <div className="page-heading"><div><span className="eyebrow">MULTI-CHANNEL SOURCING</span><h1>LinkedIn & job portals.</h1><p>Search jobs, find hiring posts and capture external-application opportunities into one tracker.</p></div></div>
+    <section className="panel linkedin-search-panel">
+      <div className="panel-heading"><div><h3>Build your LinkedIn search</h3><p>Search the Jobs section and public job-related posts using your target roles.</p></div><ExternalLink size={18} className="muted-icon"/></div>
+      <div className="form-grid">
+        <div className="field full"><label>ROLE KEYWORDS</label><input value={keywords} onChange={e=>setKeywords(e.target.value)} placeholder='e.g. "Applied AI Engineer" OR "Forward Deployed Engineer"'/></div>
+        <div className="field"><label>LOCATION</label><input value={location} onChange={e=>setLocation(e.target.value)} placeholder="India"/></div>
+        <div className="field"><label>DATE POSTED</label><select value={posted} onChange={e=>setPosted(e.target.value)}><option value="day">Past 24 hours</option><option value="week">Past week</option><option value="month">Past month</option><option value="any">Any time</option></select></div>
+        <div className="field"><label>WORKPLACE</label><select value={workMode} onChange={e=>setWorkMode(e.target.value)}><option value="any">Any</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></div>
+      </div>
+      <div className="linkedin-actions">
+        <a className="primary-button" href={jobsUrl} target="_blank" rel="noreferrer"><Search size={15}/> Search LinkedIn Jobs <ExternalLink size={13}/></a>
+        <a className="secondary-button" href={postsUrl} target="_blank" rel="noreferrer"><Search size={15}/> Search LinkedIn Posts <ExternalLink size={13}/></a>
+      </div>
+      <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Prioritize external Apply listings.</b> LinkedIn does not provide a reliable public search-link filter that excludes only Easy Apply jobs. The link opens normal results without enabling Easy Apply-only. Ignore cards marked Easy Apply; open a listing and choose <b>Apply</b> when it redirects to the employer or ATS. Confirm the destination on every job. CareerDaemon does not scrape your signed-in LinkedIn session or apply automatically.</p></div>
+      <button className="text-button" onClick={()=>setShowInstructions(v=>!v)}>{showInstructions?"Hide":"Show"} search tips <ChevronDown size={14}/></button>
+      {showInstructions && <ul className="linkedin-tips"><li>For job posts, switch LinkedIn search from Jobs to Posts and choose the Job posts content type.</li><li>Search posts for hiring announcements, referrals and recruiter-shared openings; verify the company careers page before applying.</li><li>Prefer listings that link to a company ATS or official careers page. Track the original LinkedIn URL as provenance if the post itself is the source.</li></ul>}
+    </section>
+    <section className="panel"><div className="panel-heading"><div><h3>Other job portals</h3><p>Search additional portals with the same role and location keywords.</p></div></div>
+      <div className="portal-link-grid">{portalLinks.map(item=><a className="portal-link-card" key={item.name} href={item.url} target="_blank" rel="noreferrer"><b>{item.name}</b><small>{item.note}</small><span>Open search <ExternalLink size={12}/></span></a>)}</div>
+    </section>
+    <section className="panel manual-capture-panel"><div className="panel-heading"><div><h3>Import a job or hiring post</h3><p>Paste a public listing or post URL and its visible details. CareerDaemon will deduplicate it and run your existing matching workflow.</p></div><Plus size={18} className="muted-icon"/></div>
+      <form className="form-grid" onSubmit={saveCapture}>
+        <div className="field"><label>SOURCE</label><select value={capture.source} onChange={e=>setCapture({...capture,source:e.target.value})}><option value="linkedin_job">LinkedIn job listing</option><option value="linkedin_post">LinkedIn hiring post</option><option value="naukri">Naukri</option><option value="indeed">Indeed</option><option value="wellfound">Wellfound</option><option value="other">Other portal</option></select></div>
+        <div className="field"><label>COMPANY</label><input required value={capture.company} onChange={e=>setCapture({...capture,company:e.target.value})} placeholder="Company name"/></div>
+        <div className="field full"><label>JOB TITLE</label><input required value={capture.title} onChange={e=>setCapture({...capture,title:e.target.value})} placeholder="Applied AI Engineer"/></div>
+        <div className="field full"><label>PUBLIC JOB OR POST URL</label><input required type="url" value={capture.url} onChange={e=>setCapture({...capture,url:e.target.value})} placeholder="https://www.linkedin.com/jobs/view/..."/></div>
+        <div className="field"><label>COUNTRY</label><input value={capture.country} onChange={e=>setCapture({...capture,country:e.target.value})} placeholder="India"/></div>
+        <div className="field"><label>WORK MODE</label><select value={capture.work_mode} onChange={e=>setCapture({...capture,work_mode:e.target.value})}><option value="">Not specified</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></div>
+        <div className="field full"><label>DESCRIPTION / POST TEXT <small>Paste only publicly visible text</small></label><textarea rows="5" value={capture.description} onChange={e=>setCapture({...capture,description:e.target.value})} placeholder="Paste the visible job description or hiring announcement…"/></div>
+        <div className="field full"><button className="primary-button" type="submit" disabled={saving||!capture.title.trim()||!capture.company.trim()||!capture.url.trim()}>{saving?"Importing…":"Import into CareerDaemon"} <ArrowUpRight size={15}/></button></div>
+      </form>
+    </section>
+  </>;
+}
 
 function BoardDiscoveryWorkspace({form,setForm,candidates,setCandidates,sources,setSources,busy,setBusy,setError,setNotice}) {
   const [results, setResults] = useState([]);

@@ -6,7 +6,11 @@ from pydantic import BaseModel, Field, HttpUrl
 
 
 class JobBoardSourceInput(BaseModel):
-    provider: Literal["greenhouse", "lever", "ashby"]
+    provider: Literal[
+        "greenhouse", "lever", "ashby", "smartrecruiters", "workable",
+        "recruitee", "personio", "teamtailor", "breezy",
+        "remotive", "arbeitnow", "remoteok",
+    ]
     company_name: str = Field(min_length=1, max_length=240)
     board_id: str = Field(min_length=1, max_length=180)
     country: str | None = Field(default="India", max_length=120)

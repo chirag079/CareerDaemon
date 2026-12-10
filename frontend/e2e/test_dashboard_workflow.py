@@ -623,3 +623,104 @@ def test_discover_explains_match_and_separates_fresher_exclusions():
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait(timeout=5)
+
+
+def test_linkedin_jobs_posts_and_manual_portal_capture():
+    """LinkedIn discovery stays link-based and imports only user-entered public details."""
+    candidate = {
+        "id": CANDIDATE_ID, "full_name": "Test Candidate", "email": "candidate@example.test",
+        "headline": "Applied AI Engineer", "profile_summary": "A test profile.",
+        "target_roles": ["Applied AI Engineer", "Forward Deployed Engineer"],
+        "preferred_countries": ["India"], "preferred_work_modes": ["remote"], "skills": [],
+    }
+    captured = []
+
+    def fulfill(route, payload, status=200):
+        route.fulfill(status=status, content_type="application/json", body=json.dumps(payload))
+
+    def stub(route):
+        req = route.request
+        path = req.url.split("?", maxsplit=1)[0]
+        method = req.method
+        if path.endswith("/health") and method == "GET":
+            return fulfill(route, {"status": "ok"})
+        if path.endswith(f"/candidates/{CANDIDATE_ID}") and method == "GET":
+            return fulfill(route, candidate)
+        if path.endswith("/jobs") and method == "GET":
+            return fulfill(route, [])
+        if path.endswith(f"/candidates/{CANDIDATE_ID}/applications") and method == "GET":
+            return fulfill(route, [])
+        if path.endswith(f"/candidates/{CANDIDATE_ID}/matches") and method == "GET":
+            return fulfill(route, {"matches": [], "excluded_jobs": [], "scoring_method": "Test scoring"})
+        if path.endswith("/api/v1/system/providers") and method == "GET":
+            return fulfill(route, {"default_provider": "ollama"})
+        if path.endswith("/api/v1/discovery-sources") and method == "GET":
+            return fulfill(route, [])
+        if path.endswith("/api/v1/board-discovery") and method == "GET":
+            return fulfill(route, [])
+        if path.endswith("/api/v1/jobs/ingest") and method == "POST":
+            captured.append(req.post_data_json)
+            return fulfill(route, {"created": True, "job": {"id": JOB_ID}})
+        return fulfill(route, {"detail": f"Unhandled request: {method} {path}"}, 404)
+
+    server = subprocess.Popen(
+        ["npm", "run", "dev", "--", "--host", "127.0.0.1", "--port", "5173", "--strictPort"],
+        cwd=FRONTEND, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
+    )
+    try:
+        for _ in range(30):
+            try:
+                urllib.request.urlopen(BASE_URL, timeout=1).close()
+                break
+            except (OSError, urllib.error.URLError):
+                if server.poll() is not None:
+                    raise AssertionError("Vite server exited before becoming ready.")
+                time.sleep(1)
+        else:
+            raise AssertionError("Vite server did not become ready within 30 seconds.")
+
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.set_default_timeout(10_000)
+                page.set_default_navigation_timeout(15_000)
+                page.add_init_script(
+                    f"localStorage.setItem('careerdemon.candidateId', '{CANDIDATE_ID}')"
+                )
+                page.route("**/health", stub)
+                page.route("**/api/**", stub)
+                page.goto(BASE_URL, wait_until="domcontentloaded")
+                expect(page.get_by_role("heading", name="Good to see you, Test")).to_be_visible()
+                page.get_by_role("button", name="LinkedIn & portals").click()
+
+                jobs_link = page.get_by_role("link", name="Search LinkedIn Jobs")
+                posts_link = page.get_by_role("link", name="Search LinkedIn Posts")
+                expect(jobs_link).to_be_visible()
+                expect(posts_link).to_be_visible()
+                assert "linkedin.com/jobs/search/" in jobs_link.get_attribute("href")
+                assert "f_AL" not in jobs_link.get_attribute("href")
+                assert "linkedin.com/search/results/content/" in posts_link.get_attribute("href")
+                expect(page.get_by_text("Prioritize external Apply listings.", exact=False)).to_be_visible()
+                expect(page.locator(".portal-link-grid a")).to_have_count(8)
+
+                page.get_by_placeholder("Company name").fill("Example Labs")
+                page.get_by_placeholder("Applied AI Engineer", exact=True).fill("Applied AI Engineer")
+                page.get_by_placeholder("https://www.linkedin.com/jobs/view/...").fill(
+                    "https://www.linkedin.com/jobs/view/123456"
+                )
+                page.get_by_role("button", name="Import into CareerDaemon").click()
+                expect(page.get_by_text("Public job or hiring post added", exact=False)).to_be_visible()
+                assert len(captured) == 1
+                assert captured[0]["source"]["source_type"] == "manual"
+                assert captured[0]["job"]["canonical_url"] == "https://www.linkedin.com/jobs/view/123456"
+                assert captured[0]["job"]["raw_payload"]["captured_manually"] is True
+            finally:
+                browser.close()
+    finally:
+        server.terminate()
+        try:
+            server.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            server.kill()
+            server.wait(timeout=5)

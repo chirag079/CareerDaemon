@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from ipaddress import ip_address
 from urllib.parse import urlparse
@@ -19,6 +20,12 @@ PROVIDERS = {
     "ashby": re.compile(
         r"(?:jobs|api)\.ashbyhq\.com/(?:posting-api/job-board/)?([A-Za-z0-9_-]+)", re.I
     ),
+    "smartrecruiters": re.compile(r"jobs\.smartrecruiters\.com/([A-Za-z0-9_-]+)", re.I),
+    "workable": re.compile(r"apply\.workable\.com/([A-Za-z0-9_-]+)", re.I),
+    "recruitee": re.compile(r"https?://([A-Za-z0-9_-]+)\.recruitee\.com", re.I),
+    "personio": re.compile(r"https?://([A-Za-z0-9_-]+)\.jobs\.personio\.(?:de|com)", re.I),
+    "teamtailor": re.compile(r"https?://([A-Za-z0-9_-]+)\.teamtailor\.com", re.I),
+    "breezy": re.compile(r"https?://([A-Za-z0-9_-]+)\.breezy\.hr", re.I),
 }
 
 
@@ -98,12 +105,20 @@ def discover_board_references(
         for match in pattern.finditer(html):
             board_id = match.group(1)
             raw_url = match.group(0)
-            if provider == "greenhouse":
-                board_url = f"https://boards.greenhouse.io/{board_id}"
-            elif provider == "lever":
-                board_url = f"https://jobs.lever.co/{board_id}"
-            else:
-                board_url = f"https://jobs.ashbyhq.com/{board_id}"
+            board_hosts = {
+                "greenhouse": f"https://boards.greenhouse.io/{board_id}",
+                "lever": f"https://jobs.lever.co/{board_id}",
+                "ashby": f"https://jobs.ashbyhq.com/{board_id}",
+                "smartrecruiters": f"https://jobs.smartrecruiters.com/{board_id}",
+                "workable": f"https://apply.workable.com/{board_id}",
+                "recruitee": f"https://{board_id}.recruitee.com",
+                "personio": f"https://{board_id}.jobs.personio.de",
+                "teamtailor": f"https://{board_id}.teamtailor.com",
+                "breezy": f"https://{board_id}.breezy.hr",
+            }
+            board_url = board_hosts[provider]
+            if provider == "personio" and ".jobs.personio.com" in raw_url.casefold():
+                board_url = f"https://{board_id}.jobs.personio.com"
             references[(provider, board_id.casefold())] = BoardReference(
                 provider=provider,
                 board_id=board_id,
@@ -133,22 +148,52 @@ def verify_board_reference(
         "greenhouse": f"https://boards-api.greenhouse.io/v1/boards/{board_id}/jobs",
         "lever": f"https://api.lever.co/v0/postings/{board_id}?mode=json",
         "ashby": f"https://api.ashbyhq.com/posting-api/job-board/{board_id}",
+        "smartrecruiters": (
+            f"https://api.smartrecruiters.com/v1/companies/{board_id}/postings?limit=1"
+        ),
+        "workable": f"https://apply.workable.com/api/v1/widget/accounts/{board_id}?details=true",
+        "recruitee": f"https://{board_id}.recruitee.com/api/offers/",
+        "personio": f"https://{board_id}.jobs.personio.de/xml?language=en",
+        "teamtailor": f"https://{board_id}.teamtailor.com/jobs.rss",
+        "breezy": f"https://{board_id}.breezy.hr/json",
     }
     try:
         response = http.get(urls[provider], follow_redirects=False)
+        if provider == "personio" and response.status_code in {404, 410}:
+            response = http.get(
+                f"https://{board_id}.jobs.personio.com/xml?language=en",
+                follow_redirects=False,
+            )
         status = response.status_code
         if status != 200:
             return BoardVerification(False, status, None, "Provider did not confirm this board.")
-        payload = response.json()
-        if provider == "greenhouse":
-            valid = isinstance(payload, dict) and isinstance(payload.get("jobs"), list)
-            count = len(payload.get("jobs", [])) if valid else None
-        elif provider == "lever":
-            valid = isinstance(payload, list)
-            count = len(payload) if valid else None
+        if provider in {"personio", "teamtailor"}:
+            root = ET.fromstring(response.text)
+            row_path = ".//position" if provider == "personio" else ".//item"
+            rows = root.findall(row_path)
+            known_feed = root.tag.casefold() in {
+                "workzag", "workzag-jobs", "positions", "rss", "feed"
+            }
+            valid = known_feed or bool(rows)
+            count = len(rows) if valid else None
         else:
-            valid = isinstance(payload, dict) and isinstance(payload.get("jobs"), list)
-            count = len(payload.get("jobs", [])) if valid else None
+            payload = response.json()
+            if provider == "lever":
+                valid = isinstance(payload, list)
+                count = len(payload) if valid else None
+            elif provider == "breezy":
+                valid = isinstance(payload, list)
+                count = len(payload) if valid else None
+            else:
+                key = {
+                    "greenhouse": "jobs",
+                    "ashby": "jobs",
+                    "smartrecruiters": "content",
+                    "workable": "jobs",
+                    "recruitee": "offers",
+                }[provider]
+                valid = isinstance(payload, dict) and isinstance(payload.get(key), list)
+                count = len(payload.get(key, [])) if valid else None
         return BoardVerification(
             verified=valid,
             http_status=status,
@@ -159,7 +204,7 @@ def verify_board_reference(
                 else "Provider response shape was unexpected."
             ),
         )
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError, ET.ParseError):
         return BoardVerification(
             False, None, None, "Could not verify this board with its provider API."
         )

@@ -95,3 +95,55 @@ def test_provider_api_redirect_is_not_treated_as_verification():
     result = verify_board_reference("greenhouse", "acme", client=Client())
     assert result.verified is False
     assert result.http_status == 302
+
+
+def test_discovers_all_nine_supported_public_ats_providers():
+    urls = [
+        "https://boards.greenhouse.io/green",
+        "https://jobs.lever.co/leverco",
+        "https://jobs.ashbyhq.com/ashbyco",
+        "https://jobs.smartrecruiters.com/smartco",
+        "https://apply.workable.com/workco",
+        "https://recruitco.recruitee.com",
+        "https://personco.jobs.personio.de",
+        "https://teamco.teamtailor.com",
+        "https://breezyco.breezy.hr",
+    ]
+    html = "".join(f'<a href="{url}">Jobs</a>' for url in urls)
+    response = httpx.Response(
+        200, request=httpx.Request("GET", "https://company.example/careers"), text=html
+    )
+
+    class Client:
+        def get(self, url, **kwargs):
+            return response
+
+    found = discover_board_references("https://company.example/careers", client=Client())
+    assert {(item.provider, item.board_id) for item in found} == {
+        ("greenhouse", "green"), ("lever", "leverco"), ("ashby", "ashbyco"),
+        ("smartrecruiters", "smartco"), ("workable", "workco"),
+        ("recruitee", "recruitco"), ("personio", "personco"),
+        ("teamtailor", "teamco"), ("breezy", "breezyco"),
+    }
+
+@pytest.mark.parametrize("provider", [
+    "greenhouse", "lever", "ashby", "smartrecruiters", "workable",
+    "recruitee", "personio", "teamtailor", "breezy",
+])
+def test_verifies_all_supported_public_ats_provider_response_shapes(provider):
+    class Client:
+        def get(self, url, **kwargs):
+            if provider == "lever" or provider == "breezy":
+                return httpx.Response(200, request=httpx.Request("GET", url), json=[])
+            if provider == "personio":
+                return httpx.Response(200, request=httpx.Request("GET", url),
+                    text="<workzag-jobs><position><id>1</id></position></workzag-jobs>")
+            if provider == "teamtailor":
+                return httpx.Response(200, request=httpx.Request("GET", url),
+                    text="<rss><channel><item><title>Engineer</title></item></channel></rss>")
+            key = {"smartrecruiters": "content", "recruitee": "offers"}.get(provider, "jobs")
+            return httpx.Response(200, request=httpx.Request("GET", url), json={key: []})
+
+    result = verify_board_reference(provider, "acme", client=Client())
+    assert result.verified is True
+    assert result.http_status == 200

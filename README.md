@@ -320,3 +320,25 @@ The feature does not guess board IDs, search arbitrary sites, crawl login-gated 
 - Match explanations include role, skill, country, work-mode and disclosed experience evidence.
 - The Discover workspace separates recommended matches, manual-review jobs, and jobs excluded by the deterministic fresher rules. Low match scores are not presented as eligibility rejections, and all active jobs remain in the searchable feed.
 - The scoring method remains deterministic and heuristic; the score is an ordering aid, not a guarantee of qualification or hiring likelihood.
+
+
+## Phase 19: multi-portal discovery and LinkedIn workflows
+
+CareerDaemon now supports public job-board feeds from nine ATS providers:
+
+- Greenhouse, Lever and Ashby
+- SmartRecruiters, Workable and Recruitee
+- Personio XML, Teamtailor RSS and Breezy HR JSON
+
+Use the Source registry to register a company's public board identifier, enable/disable it, and sync enabled sources. The Find company boards workflow inspects a public careers page for literal ATS references, verifies the matching provider feed, and keeps candidates in the existing human-review queue. It never guesses board IDs. Provider failures are isolated per source.
+
+The LinkedIn & portals workspace provides:
+- Search links for LinkedIn Jobs and LinkedIn job-related Posts, using the candidate's role and location preferences.
+- External portal search shortcuts for Indeed India, Naukri, Wellfound, Instahyre, Cutshort, Foundit, Remotive and Jobicy.
+- Manual capture of a public job listing or hiring post URL plus its visible title/company/description into the normal job ingestion and matching pipeline.
+
+**LinkedIn constraints:** LinkedIn does not expose an unrestricted public job-search API for this use case. CareerDaemon therefore opens LinkedIn in the user's own browser session and does not scrape authenticated pages, automate LinkedIn interactions, or bypass access controls. The Jobs search link does not select the Easy Apply-only filter; leave that filter unchecked in LinkedIn and choose the external **Apply** route when available. For Posts, switch the LinkedIn search type to Posts and select the Job posts content type. Manually verify every listing and application destination.
+
+All portal imports remain reviewable. CareerDaemon does not submit applications or send recruiter messages automatically.
+
+Three additional global remote-job feeds are also supported in the same registry: Remotive, Arbeitnow and Remote OK. Register each with board ID `all`; these feeds supply the actual employer name per posting and are not company-specific ATS boards.
