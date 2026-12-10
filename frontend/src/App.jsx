@@ -297,12 +297,15 @@ function Applications({apps,onStatus,onSelect,busy}) { return <><div className="
 
 function ApplicationDetail({app,history,historyLoading,onClose,onStatus,onSaveDestination,onQuestion,onMessage,busy}) {
   const [destination,setDestination] = useState(app.job.application_url || "");
+  const applicationDestination = app.application_url && app.application_url !== app.job.canonical_url
+    ? app.application_url
+    : app.job.application_url;
   useEffect(() => setDestination(app.job.application_url || ""), [app.id,app.job.application_url]);
   return <div className="modal-backdrop" onClick={onClose}><div className="modal detail-modal" onClick={e=>e.stopPropagation()}>
     <div className="modal-heading"><div><span className="eyebrow">APPLICATION WORKSPACE</span><h2>{app.job.title}</h2><p>{app.job.company_name}</p></div><button className="icon-button" onClick={onClose}><X size={18}/></button></div>
     <div className="detail-row"><span>Status</span><select value={app.status} onChange={e=>onStatus(app,e.target.value)} disabled={busy}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></div>
     <div className="detail-row"><span>Original listing</span><a href={app.job.canonical_url} target="_blank" rel="noreferrer">Open original posting <ExternalLink size={14}/></a></div>
-    {(app.application_url || app.job.application_url) && <div className="detail-row"><span>External Apply</span><a href={app.application_url || app.job.application_url} target="_blank" rel="noreferrer">Open employer / ATS application <ExternalLink size={14}/></a></div>}
+    {applicationDestination && <div className="detail-row"><span>External Apply</span><a href={applicationDestination} target="_blank" rel="noreferrer">Open employer / ATS application <ExternalLink size={14}/></a></div>}
     <section className="destination-editor">
       <div><span className="eyebrow">APPLICATION DESTINATION</span><h3>Employer / ATS Apply URL</h3></div>
       <input type="url" value={destination} onChange={event=>setDestination(event.target.value)} placeholder="https://careers.example.com/jobs/123/apply" aria-label="Employer or ATS Apply URL"/>
