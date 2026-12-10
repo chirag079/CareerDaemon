@@ -9,3 +9,32 @@
 /* Application status audit timeline */
 .application-history{margin:22px 0;padding:18px;border:1px solid var(--line);border-radius:12px;background:#0e1729}.history-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.history-heading h3{margin:6px 0 0;font:700 15px Manrope}.history-heading>span{font:11px "DM Mono";color:var(--muted)}.history-list{list-style:none;margin:0;padding:0 0 0 5px}.history-list li{position:relative;display:flex;gap:13px;padding:0 0 19px}.history-list li:last-child{padding-bottom:0}.history-list li:not(:last-child):before{content:"";position:absolute;left:4px;top:11px;bottom:-1px;width:1px;background:#35415c}.history-marker{position:relative;z-index:1;flex:none;width:9px;height:9px;margin-top:4px;border-radius:50%;background:var(--violet);box-shadow:0 0 0 4px #a78bfa20}.history-event{min-width:0;flex:1}.history-event-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.history-event-top b{font-size:12px;text-transform:capitalize;color:var(--text)}.history-event time{font:10px "DM Mono";color:var(--muted);text-align:right}.history-event p{margin:7px 0;color:#c0c8d8;font-size:12px;line-height:1.5;overflow-wrap:anywhere}.history-event small{color:var(--muted);font-size:10px}.history-empty{margin:0;color:var(--muted);font-size:12px}
 @media(max-width:600px){.history-event-top{flex-direction:column;gap:4px}.history-event time{text-align:left}}
+
+
+/* Phase 16 — ATS source registry */
+.source-layout{grid-template-columns:minmax(280px,.85fr) minmax(340px,1.15fr);align-items:start}
+.source-form{margin-top:18px}
+.source-form .field select,.source-form .field input{width:100%;height:39px;background:#0d1526;border:1px solid #33425c;border-radius:7px;color:#e7ecf7;padding:0 10px;font-size:11px;outline:0}
+.source-form .field select:focus,.source-form .field input:focus{border-color:#8174d7;box-shadow:0 0 0 3px #8374e51a}
+.source-provider-help{margin-top:18px;padding:13px;border-radius:9px;background:#0e1728;border:1px solid #2c3b55}
+.source-provider-help b{font-size:10px;color:#cbd4e5}
+.source-provider-help p{font-size:10px;line-height:1.6;color:#8997ad;margin:7px 0 0}
+.source-list{display:grid;gap:9px}
+.source-card{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #2b3953;background:#0e1728;border-radius:10px;min-width:0}
+.source-logo{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:10px;background:#272b4b;color:#b5a8ff;font:700 14px Manrope}
+.source-main{min-width:0;flex:1}
+.source-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.source-title b{font-size:11px;color:#e1e8f5}
+.source-main p{font-size:10px;color:#aab6ca;margin:5px 0}
+.source-main small{font-size:9px;color:#7f8da5;overflow-wrap:anywhere}
+.source-enabled,.source-disabled{font-size:8px;text-transform:uppercase;letter-spacing:.06em;padding:3px 6px;border-radius:5px}
+.source-enabled{color:#7cdbb7;background:#193b33}.source-disabled{color:#a7b2c4;background:#273248}
+.source-actions{display:flex;align-items:center;gap:5px;flex:none}
+.source-actions .secondary-button{padding:7px 9px;font-size:9px}
+.source-results{margin-top:14px}
+.source-result-list{display:grid;gap:0}
+.source-result{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:11px 0;border-top:1px solid #2b3953}
+.source-result>div{display:grid;gap:4px}.source-result b{font-size:11px}.source-result small{font-size:9px;color:#8694aa}
+.source-result>span{max-width:60%;text-align:right;font-size:10px;color:#aab6ca;overflow-wrap:anywhere}
+@media(max-width:1000px){.source-layout{grid-template-columns:1fr}}
+@media(max-width:560px){.source-card{align-items:flex-start;flex-wrap:wrap}.source-actions{width:100%;justify-content:flex-end}.source-result{flex-direction:column}.source-result>span{max-width:100%;text-align:left}}
