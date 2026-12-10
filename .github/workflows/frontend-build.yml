@@ -20,6 +20,7 @@ permissions:
 jobs:
   build-and-e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -52,4 +53,5 @@ jobs:
         run: npm run build
 
       - name: Run dashboard browser tests
-        run: pytest -q frontend/e2e
+        timeout-minutes: 4
+        run: timeout --signal=TERM --kill-after=15s 180s python -m pytest -q -s frontend/e2e
