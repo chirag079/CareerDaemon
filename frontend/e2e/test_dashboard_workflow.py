@@ -91,7 +91,8 @@ def test_discover_save_track_and_review_application_history() -> None:
             return fulfill(route, {"matches": []})
         if path.endswith(f"/candidates/{CANDIDATE_ID}/applications") and method == "GET":
             with state["lock"]:
-                return fulfill(route, state["applications"])
+                applications = list(state["applications"])
+            return fulfill(route, applications)
         if path.endswith("/api/v1/system/providers") and method == "GET":
             return fulfill(route, {"default_provider": "ollama"})
         if path.endswith("/api/v1/applications") and method == "POST":
@@ -133,7 +134,8 @@ def test_discover_save_track_and_review_application_history() -> None:
             return fulfill(route, updated)
         if path.endswith(f"/applications/{APPLICATION_ID}/history") and method == "GET":
             with state["lock"]:
-                return fulfill(route, state["history"])
+                history = list(state["history"])
+            return fulfill(route, history)
         if path.endswith(f"/applications/{APPLICATION_ID}/materials") and method == "GET":
             return fulfill(route, [])
         return fulfill(route, {"detail": f"Unhandled test API request: {method} {path}"}, 404)
