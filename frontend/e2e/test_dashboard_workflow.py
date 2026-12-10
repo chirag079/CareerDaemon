@@ -401,7 +401,7 @@ def test_board_discovery_workspace_verifies_and_promotes_with_explicit_action():
         if path.endswith(f"/candidates/{CANDIDATE_ID}/applications") and method == "GET":
             return fulfill(route, [])
         if path.endswith(f"/candidates/{CANDIDATE_ID}/matches") and method == "GET":
-            return fulfill(route, {"matches": []})
+            return fulfill(route, {"matches": [], "excluded_jobs": [], "scoring_method": "Test scoring"})
         if path.endswith("/api/v1/system/providers") and method == "GET":
             return fulfill(route, {"default_provider": "ollama"})
         if path.endswith("/api/v1/discovery-sources") and method == "GET":
