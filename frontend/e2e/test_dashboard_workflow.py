@@ -702,8 +702,7 @@ def test_linkedin_jobs_posts_and_manual_portal_capture():
                 assert "f_AL" not in jobs_link.get_attribute("href")
                 assert "linkedin.com/search/results/content/" in posts_link.get_attribute("href")
                 expect(page.get_by_text("Prioritize external Apply listings.", exact=False)).to_be_visible()
-                expect(page.get_by_text("Naukri")).to_be_visible()
-                expect(page.get_by_text("Indeed India")).to_be_visible()
+                expect(page.locator(".portal-link-grid a")).to_have_count(8)
 
                 page.get_by_placeholder("Company name").fill("Example Labs")
                 page.get_by_placeholder("Applied AI Engineer").fill("Applied AI Engineer")
