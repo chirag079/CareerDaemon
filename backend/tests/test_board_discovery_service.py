@@ -98,7 +98,7 @@ def test_provider_api_redirect_is_not_treated_as_verification():
 
 
 def test_discovers_all_nine_supported_public_ats_providers():
-    html = "".join([
+    urls = [
         "https://boards.greenhouse.io/green",
         "https://jobs.lever.co/leverco",
         "https://jobs.ashbyhq.com/ashbyco",
@@ -108,7 +108,8 @@ def test_discovers_all_nine_supported_public_ats_providers():
         "https://personco.jobs.personio.de",
         "https://teamco.teamtailor.com",
         "https://breezyco.breezy.hr",
-    ])
+    ]
+    html = "".join(f'<a href="{url}">Jobs</a>' for url in urls)
     response = httpx.Response(
         200, request=httpx.Request("GET", "https://company.example/careers"), text=html
     )
@@ -124,7 +125,6 @@ def test_discovers_all_nine_supported_public_ats_providers():
         ("recruitee", "recruitco"), ("personio", "personco"),
         ("teamtailor", "teamco"), ("breezy", "breezyco"),
     }
-
 
 @pytest.mark.parametrize("provider", [
     "greenhouse", "lever", "ashby", "smartrecruiters", "workable",
