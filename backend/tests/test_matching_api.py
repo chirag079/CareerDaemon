@@ -194,9 +194,9 @@ def test_candidate_job_matches_return_404_for_unknown_candidate(db_session):
 
 def test_entry_level_minimum_is_not_rejected_by_larger_maximum(db_session):
     """A 0–3 year range remains reviewable because the minimum is entry-level."""
-    from careerdemon.services.matching import get_candidate_job_matches
     from careerdemon.database.models import CandidateProfile, Company, JobPosting, JobSource
     from careerdemon.services.jobs import normalize_company_name
+    from careerdemon.services.matching import get_candidate_job_matches
 
     candidate = CandidateProfile(
         full_name="Range Candidate",
@@ -236,9 +236,9 @@ def test_entry_level_minimum_is_not_rejected_by_larger_maximum(db_session):
 
 
 def test_minimum_above_fresher_cap_is_reported_as_exclusion(db_session):
-    from careerdemon.services.matching import get_candidate_job_matches
     from careerdemon.database.models import CandidateProfile, Company, JobPosting, JobSource
     from careerdemon.services.jobs import normalize_company_name
+    from careerdemon.services.matching import get_candidate_job_matches
 
     candidate = CandidateProfile(
         full_name="Excluded Candidate",
