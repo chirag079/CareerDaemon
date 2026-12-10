@@ -206,6 +206,11 @@ def fetch_recruitee_jobs(*, company_name: str, board_id: str, country: str | Non
     return results
 
 
+def _xml_value(element: ET.Element, name: str) -> str | None:
+    node = element.find(name)
+    return " ".join("".join(node.itertext()).split()) if node is not None else None
+
+
 def fetch_personio_jobs(*, company_name: str, board_id: str, country: str | None = None,
     company_website_url: str | None = None, careers_url: str | None = None,
     client: httpx.Client | None = None) -> list[JobIngestRequest]:
@@ -223,18 +228,18 @@ def fetch_personio_jobs(*, company_name: str, board_id: str, country: str | None
             http.close()
     results = []
     for item in root.findall(".//position"):
-        def value(name: str) -> str | None:
-            node = item.find(name)
-            return " ".join("".join(node.itertext()).split()) if node is not None else None
-        title = value("name") or value("title")
-        url = value("jobUrl") or value("url")
-        if not url and value("id"):
-            url = f"https://{token}.jobs.personio.com/job/{value('id')}"
+        title = _xml_value(item, "name") or _xml_value(item, "title")
+        url = _xml_value(item, "jobUrl") or _xml_value(item, "url")
+        position_id = _xml_value(item, "id")
+        if not url and position_id:
+            url = f"https://{token}.jobs.personio.com/job/{position_id}"
         record = {child.tag: "".join(child.itertext()) for child in list(item)}
         job = _job("personio", token, company_name, record, country=country,
             website=company_website_url, careers=careers_url, title=title, url=url,
-            external_id=value("id"), description=value("jobDescriptions") or value("description"),
-            location=value("office") or value("location"), employment_type=value("employmentType"))
+            external_id=position_id,
+            description=_xml_value(item, "jobDescriptions") or _xml_value(item, "description"),
+            location=_xml_value(item, "office") or _xml_value(item, "location"),
+            employment_type=_xml_value(item, "employmentType"))
         if job:
             results.append(job)
     return results
