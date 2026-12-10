@@ -355,3 +355,18 @@ The LinkedIn & portals manual-capture workflow now stores the original public po
 - The browser regression test verifies that both URLs survive ingestion as separate provenance fields.
 
 This separation is a prerequisite for a future application-execution subsystem: the source page remains auditable while the actual application destination can be inspected and classified independently. It does not imply that the destination has been verified or that the application is complete.
+
+
+## Phase 21: first-class application destinations
+
+Employer/ATS Apply destinations are now first-class job data rather than JSON-only metadata.
+
+- `job_postings.application_url` stores the destination independently from `canonical_url`, which remains the original listing or LinkedIn post.
+- Ingestion promotes the legacy `raw_payload.external_application_url` value into the typed field, preserving Phase 20 manual captures.
+- Discover cards show a distinct **External Apply** link when supplied. Saving a job to the tracker uses the employer/ATS URL by default while retaining the original listing link.
+- The application detail view lets the user edit or clear the shared job destination. Existing tracker links that still point to the original/shared destination are refreshed; a user-customized per-application URL is not overwritten.
+- `POST /api/v1/jobs/{job_id}/application-destination` accepts `{"application_url":"https://careers.example.com/jobs/123/apply"}`; pass `null` to clear the shared destination.
+- URL validation rejects credentials, localhost, private/reserved IP addresses and single-label hostnames. Known ATS domains (Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Recruitee, Personio, Teamtailor, Breezy HR, Workday, iCIMS, Oracle and SAP SuccessFactors) are labeled for convenience; unknown employer domains remain external sites for manual review.
+- Domain recognition is not ownership verification, link verification or confirmation that a vacancy remains open. CareerDaemon does not fetch user-supplied destinations, navigate to them, fill forms, upload files or submit applications.
+
+Apply migration `0008_job_application_destination` with `alembic upgrade head`. Regression coverage exercises destination links on job cards, default tracker routing and separate original-posting provenance.

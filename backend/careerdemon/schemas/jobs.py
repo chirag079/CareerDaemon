@@ -53,6 +53,7 @@ class JobPostingIngestInput(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     description_text: str | None = None
     canonical_url: str = Field(min_length=1, max_length=2048)
+    application_url: str | None = Field(default=None, max_length=2048)
     location: str | None = Field(default=None, max_length=300)
     country: str | None = Field(default=None, max_length=120)
     work_mode: Literal["onsite", "hybrid", "remote"] | None = None
@@ -82,6 +83,12 @@ class JobPostingIngestInput(BaseModel):
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             raise ValueError("canonical_url must be an absolute HTTP or HTTPS URL")
         return value.strip()
+
+    @field_validator("application_url")
+    @classmethod
+    def validate_application_url(cls, value: str | None) -> str | None:
+        from careerdemon.services.application_destination import normalize_application_url
+        return normalize_application_url(value)
 
     @field_validator("salary_currency")
     @classmethod
@@ -137,6 +144,26 @@ class JobPostingRead(BaseModel):
     verification_http_status: int | None = None
     verification_note: str | None = None
     verification_checked_at: datetime | None = None
+    application_url: str | None = None
+    application_provider: str | None = None
+    application_destination_type: str = "not_provided"
+
+
+class ApplicationDestinationUpdate(BaseModel):
+    """Set or clear the shared employer/ATS destination."""
+
+    application_url: str | None = Field(..., max_length=2048)
+
+
+class ApplicationDestinationUpdateResult(BaseModel):
+    """Destination update result and the count of tracker links refreshed."""
+
+    job_id: UUID
+    application_url: str | None
+    application_provider: str | None
+    application_destination_type: str
+    applications_updated: int
+    note: str
 
 
 class JobIngestResult(BaseModel):

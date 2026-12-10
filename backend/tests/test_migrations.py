@@ -43,6 +43,7 @@ def test_initial_alembic_migration_creates_expected_schema(tmp_path, monkeypatch
                 "verification_http_status",
                 "verification_note",
                 "verification_checked_at",
+                "application_url",
             }.issubset(job_columns)
         finally:
             engine.dispose()

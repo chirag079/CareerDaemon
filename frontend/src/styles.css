@@ -82,3 +82,15 @@
 .manual-capture-panel textarea{width:100%;resize:vertical}
 @media(max-width:900px){.portal-link-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.portal-link-grid{grid-template-columns:1fr}.linkedin-actions{flex-direction:column}.linkedin-actions a{justify-content:center}}
+
+
+/* Phase 21 — visible and reviewable employer / ATS destinations */
+.external-apply-link{display:inline-flex;align-items:center;gap:5px;color:#9dbbff;font-size:10px;white-space:nowrap;padding:7px 8px;border:1px solid #364b70;border-radius:7px;background:#172641}
+.external-apply-link:hover{border-color:#7897d5;background:#1b2e4d}
+.destination-editor{display:grid;gap:10px;padding:14px;margin:14px 0;border:1px solid #2c3b55;border-radius:9px;background:#0e1728}
+.destination-editor h3{font:650 13px Manrope;margin:5px 0 0;color:#e7edf8}
+.destination-editor input{width:100%;height:39px;background:#0b1424;border:1px solid #34445f;border-radius:7px;color:#e7ecf7;padding:0 10px;font-size:11px;outline:0}
+.destination-editor input:focus{border-color:#8174d7;box-shadow:0 0 0 3px #8374e51a}
+.destination-editor small{font-size:10px;line-height:1.5;color:#8997ad}
+.destination-editor .secondary-button{justify-self:start}
+@media(max-width:700px){.job-card{flex-wrap:wrap}.job-actions{width:100%;justify-content:flex-end;flex-wrap:wrap}}

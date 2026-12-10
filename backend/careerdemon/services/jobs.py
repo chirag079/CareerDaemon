@@ -6,6 +6,7 @@ from urllib.parse import urlsplit, urlunsplit
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from careerdemon.services.application_destination import normalize_application_url
 from careerdemon.database.models import Company, JobPosting, JobSource
 from careerdemon.schemas.jobs import JobIngestRequest
 
@@ -72,6 +73,17 @@ def ingest_job(session: Session, payload: JobIngestRequest) -> tuple[JobPosting,
     )
     source = _get_or_create_source(session, payload.source)
     job_data = payload.job.model_dump()
+    raw_payload = dict(job_data.get("raw_payload") or {})
+    destination_input = job_data.get("application_url") or raw_payload.get(
+        "external_application_url"
+    )
+    destination = normalize_application_url(destination_input)
+    if destination:
+        raw_payload["external_application_url"] = destination
+    else:
+        raw_payload.pop("external_application_url", None)
+    job_data["application_url"] = destination
+    job_data["raw_payload"] = raw_payload
     job_data["canonical_url"] = normalize_job_url(job_data["canonical_url"])
 
     job = session.scalar(
@@ -86,6 +98,12 @@ def ingest_job(session: Session, payload: JobIngestRequest) -> tuple[JobPosting,
         )
 
     created = job is None
+    if not created and job.application_url and not job_data["application_url"]:
+        # Feed refreshes without a destination must preserve the manually captured URL.
+        job_data["application_url"] = job.application_url
+        raw_payload = dict(job_data.get("raw_payload") or {})
+        raw_payload["external_application_url"] = job.application_url
+        job_data["raw_payload"] = raw_payload
     if created:
         job = JobPosting(
             **job_data,

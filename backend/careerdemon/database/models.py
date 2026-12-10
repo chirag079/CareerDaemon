@@ -196,6 +196,7 @@ class JobPosting(TimestampMixin, Base):
     title: Mapped[str] = mapped_column(String(300), nullable=False)
     description_text: Mapped[str | None] = mapped_column(Text)
     canonical_url: Mapped[str] = mapped_column(String(2048), nullable=False, unique=True)
+    application_url: Mapped[str | None] = mapped_column(String(2048))
     location: Mapped[str | None] = mapped_column(String(300))
     country: Mapped[str | None] = mapped_column(String(120))
     work_mode: Mapped[str | None] = mapped_column(String(40))
