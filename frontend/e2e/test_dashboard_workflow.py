@@ -97,6 +97,8 @@ def test_discover_save_track_and_review_application_history() -> None:
             return fulfill(route, {"default_provider": "ollama"})
         if path.endswith("/api/v1/discovery-sources") and method == "GET":
             return fulfill(route, [])
+        if path.endswith("/api/v1/board-discovery") and method == "GET":
+            return fulfill(route, [])
         if path.endswith("/api/v1/applications") and method == "POST":
             body = request.post_data_json
             assert body["candidate_id"] == CANDIDATE_ID
