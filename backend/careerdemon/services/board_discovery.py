@@ -98,12 +98,18 @@ def discover_board_references(
         for match in pattern.finditer(html):
             board_id = match.group(1)
             raw_url = match.group(0)
-            if provider == "greenhouse":
-                board_url = f"https://boards.greenhouse.io/{board_id}"
-            elif provider == "lever":
-                board_url = f"https://jobs.lever.co/{board_id}"
-            else:
-                board_url = f"https://jobs.ashbyhq.com/{board_id}"
+            board_hosts = {
+                "greenhouse": f"https://boards.greenhouse.io/{board_id}",
+                "lever": f"https://jobs.lever.co/{board_id}",
+                "ashby": f"https://jobs.ashbyhq.com/{board_id}",
+                "smartrecruiters": f"https://jobs.smartrecruiters.com/{board_id}",
+                "workable": f"https://apply.workable.com/{board_id}",
+                "recruitee": f"https://{board_id}.recruitee.com",
+                "personio": f"https://{board_id}.jobs.personio.de",
+                "teamtailor": f"https://{board_id}.teamtailor.com",
+                "breezy": f"https://{board_id}.breezy.hr",
+            }
+            board_url = board_hosts[provider]
             references[(provider, board_id.casefold())] = BoardReference(
                 provider=provider,
                 board_id=board_id,
