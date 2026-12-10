@@ -1143,7 +1143,7 @@ def approve_application_cover_letter(
 def match_candidate_jobs(
     candidate_id: UUID,
     session: Annotated[Session, Depends(get_db)],
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=100, ge=1, le=100),
 ) -> JobMatchListRead:
     """Rank jobs and expose the deterministic eligibility exclusions."""
     report = get_candidate_job_matches(session, candidate_id, limit=limit)
