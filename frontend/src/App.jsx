@@ -371,7 +371,7 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
   const [location,setLocation] = useState((candidate.preferred_countries || ["India"])[0] || "India");
   const [posted,setPosted] = useState("week");
   const [workMode,setWorkMode] = useState("any");
-  const [capture,setCapture] = useState({source:"linkedin_job",title:"",company:"",url:"",description:"",country:location,work_mode:""});
+  const [capture,setCapture] = useState({source:"linkedin_job",title:"",company:"",url:"",application_url:"",description:"",country:location,work_mode:""});
   const [saving,setSaving] = useState(false);
   const [showInstructions,setShowInstructions] = useState(true);
   const query = keywords.trim();
@@ -406,7 +406,14 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
     event.preventDefault();
     setSaving(true);setError("");setNotice("");
     try {
-      const captureOrigin = new URL(capture.url).origin;
+      const postingUrl = new URL(capture.url.trim());
+      if (!["http:", "https:"].includes(postingUrl.protocol)) throw new Error("Posting URL must use HTTP or HTTPS.");
+      const applicationUrl = capture.application_url.trim();
+      if (applicationUrl) {
+        const parsedApplicationUrl = new URL(applicationUrl);
+        if (!["http:", "https:"].includes(parsedApplicationUrl.protocol)) throw new Error("Application destination must use HTTP or HTTPS.");
+      }
+      const captureOrigin = postingUrl.origin;
       const sourceName = capture.source === "linkedin_post" ? "LinkedIn Posts (manual capture)" :
         capture.source === "linkedin_job" ? "LinkedIn Jobs (manual capture)" :
         capture.source + " · " + new URL(capture.url).hostname + " (manual capture)";
@@ -415,9 +422,9 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
         company:{name:capture.company.trim()},
         source:{name:sourceName,source_type:"manual",base_url:sourceUrl},
         job:{title:capture.title.trim(),canonical_url:capture.url.trim(),description_text:capture.description.trim()||null,
-          country:capture.country.trim()||null,work_mode:capture.work_mode||null,raw_payload:{captured_manually:true,origin:capture.source}}
+          country:capture.country.trim()||null,work_mode:capture.work_mode||null,raw_payload:{captured_manually:true,origin:capture.source,original_posting_url:capture.url.trim(),external_application_url:applicationUrl||null}}
       });
-      setCapture({...capture,title:"",company:"",url:"",description:""});
+      setCapture({...capture,title:"",company:"",url:"",application_url:"",description:""});
       await onImported();
       setNotice("Public job or hiring post added to CareerDaemon for matching and tracking.");
     } catch(error) { setError(error.message || "Could not import this job reference."); }
@@ -450,6 +457,7 @@ function LinkedInDiscoveryWorkspace({candidate,onImported,setError,setNotice}) {
         <div className="field"><label>COMPANY</label><input required value={capture.company} onChange={e=>setCapture({...capture,company:e.target.value})} placeholder="Company name"/></div>
         <div className="field full"><label>JOB TITLE</label><input required value={capture.title} onChange={e=>setCapture({...capture,title:e.target.value})} placeholder="Applied AI Engineer"/></div>
         <div className="field full"><label>PUBLIC JOB OR POST URL</label><input required type="url" value={capture.url} onChange={e=>setCapture({...capture,url:e.target.value})} placeholder="https://www.linkedin.com/jobs/view/..."/></div>
+        <div className="field full"><label>EXTERNAL APPLICATION URL <small>Optional · use the employer or ATS Apply destination</small></label><input type="url" value={capture.application_url} onChange={e=>setCapture({...capture,application_url:e.target.value})} placeholder="https://careers.example.com/jobs/123/apply"/></div>
         <div className="field"><label>COUNTRY</label><input value={capture.country} onChange={e=>setCapture({...capture,country:e.target.value})} placeholder="India"/></div>
         <div className="field"><label>WORK MODE</label><select value={capture.work_mode} onChange={e=>setCapture({...capture,work_mode:e.target.value})}><option value="">Not specified</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select></div>
         <div className="field full"><label>DESCRIPTION / POST TEXT <small>Paste only publicly visible text</small></label><textarea rows="5" value={capture.description} onChange={e=>setCapture({...capture,description:e.target.value})} placeholder="Paste the visible job description or hiring announcement…"/></div>
