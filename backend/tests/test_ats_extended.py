@@ -121,3 +121,55 @@ def test_extended_adapters_reject_invalid_board_ids():
         except ValueError:
             continue
         raise AssertionError(f"{fetcher.__name__} accepted an invalid board id")
+
+
+def test_remotive_remote_jobs_feed_uses_actual_employer():
+    requests = []
+    client = _client({"jobs": [{"id": 44, "title": "Python Engineer",
+        "company_name": "Remote Acme", "url": "https://remotive.com/remote-jobs/44",
+        "description": "<p>Build APIs</p>", "candidate_required_location": "Worldwide",
+        "job_type": "full_time", "publication_date": "2026-12-01"}]}, requests)
+    try:
+        from careerdemon.services.ats_extended import fetch_remotive_jobs
+        jobs = fetch_remotive_jobs(client=client)
+    finally:
+        client.close()
+    assert len(jobs) == 1
+    assert jobs[0].company.name == "Remote Acme"
+    assert jobs[0].source.source_type == "remotive"
+    assert jobs[0].job.work_mode == "remote"
+
+
+def test_arbeitnow_public_feed_uses_per_job_company_and_remote_flag():
+    requests = []
+    client = _client({"data": [{"slug": "remote-ai-1", "title": "AI Engineer",
+        "company_name": "Arbeit Acme", "url": "https://arbeitnow.com/view/remote-ai-1",
+        "description": "<p>Build models</p>", "location": "Worldwide",
+        "remote": True, "created_at": "2026-12-02"}]}, requests)
+    try:
+        from careerdemon.services.ats_extended import fetch_arbeitnow_jobs
+        jobs = fetch_arbeitnow_jobs(client=client)
+    finally:
+        client.close()
+    assert len(jobs) == 1
+    assert jobs[0].company.name == "Arbeit Acme"
+    assert jobs[0].source.source_type == "arbeitnow"
+    assert jobs[0].job.work_mode == "remote"
+
+
+def test_remoteok_public_feed_skips_metadata_row_and_normalizes_jobs():
+    requests = []
+    client = _client([{"legal": "metadata"}, {"id": 77, "slug": "remote-ai",
+        "position": "Applied AI Engineer", "company": "Remote OK Acme",
+        "url": "https://remoteok.com/remote-jobs/remote-ai",
+        "description": "<p>Ship AI products</p>", "location": "Worldwide",
+        "date": "2026-12-03"}], requests)
+    try:
+        from careerdemon.services.ats_extended import fetch_remoteok_jobs
+        jobs = fetch_remoteok_jobs(client=client)
+    finally:
+        client.close()
+    assert len(jobs) == 1
+    assert jobs[0].company.name == "Remote OK Acme"
+    assert jobs[0].source.source_type == "remoteok"
+    assert jobs[0].job.work_mode == "remote"
