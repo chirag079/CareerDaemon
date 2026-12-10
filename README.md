@@ -340,3 +340,5 @@ The LinkedIn & portals workspace provides:
 **LinkedIn constraints:** LinkedIn does not expose an unrestricted public job-search API for this use case. CareerDaemon therefore opens LinkedIn in the user's own browser session and does not scrape authenticated pages, automate LinkedIn interactions, or bypass access controls. The Jobs search link does not select the Easy Apply-only filter; leave that filter unchecked in LinkedIn and choose the external **Apply** route when available. For Posts, switch the LinkedIn search type to Posts and select the Job posts content type. Manually verify every listing and application destination.
 
 All portal imports remain reviewable. CareerDaemon does not submit applications or send recruiter messages automatically.
+
+Three additional global remote-job feeds are also supported in the same registry: Remotive, Arbeitnow and Remote OK. Register each with board ID `all`; these feeds supply the actual employer name per posting and are not company-specific ATS boards.
