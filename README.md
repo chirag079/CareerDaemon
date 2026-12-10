@@ -298,3 +298,16 @@ The Source registry workspace exposes the saved public ATS board registry in the
 - New browser regression coverage exercises registration, enable/disable, sync reporting and deletion against a deterministic mock API.
 
 Board IDs are not guessed or discovered automatically in this phase. Obtain identifiers from the company's public ATS board URL and verify the URL before registering. The dashboard only calls the existing public Greenhouse, Lever and Ashby adapters; it does not scrape login-gated pages or send applications/messages.
+
+
+## Phase 17: evidence-backed company ATS board discovery
+
+Phase 17 introduces a review queue for discovering Greenhouse, Lever and Ashby boards from an explicitly supplied public company careers page.
+
+- Inspect one public HTTP(S) careers page and extract only literal Greenhouse, Lever and Ashby board URL references present in its markup.
+- Verify each extracted board identifier against the matching provider's public jobs API and record the HTTP response, published-job count, evidence excerpt and source page.
+- Persist discovered candidates as pending review; repeated discoveries update pending evidence rather than creating duplicates.
+- Promote a candidate into the existing discovery source registry only after provider verification and an explicit user action.
+- Dismiss candidates without registering them. Unverified candidates cannot be promoted.
+
+The feature does not guess board IDs, search arbitrary sites, crawl login-gated content, bypass access controls, or register discovered boards automatically. Careers-page input is restricted to public HTTP(S) URLs; local hostnames are rejected. Apply migration `0007_board_discovery_candidates` with `alembic upgrade head`.
