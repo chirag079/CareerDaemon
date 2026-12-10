@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from uuid import uuid4
-
 from fastapi.testclient import TestClient
 
-from careerdemon.database.models import BoardDiscoveryCandidate, DiscoverySource
+from careerdemon.database.models import DiscoverySource
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.services.board_discovery import BoardReference, BoardVerification
