@@ -17,7 +17,10 @@ class BoardDiscoveryRequest(BaseModel):
 class BoardCandidateRead(BaseModel):
     id: UUID
     company_name: str
-    provider: Literal["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "recruitee", "personio", "teamtailor", "breezy"]
+    provider: Literal[
+        "greenhouse", "lever", "ashby", "smartrecruiters", "workable",
+        "recruitee", "personio", "teamtailor", "breezy",
+    ]
     board_id: str
     board_url: str
     careers_url: str
