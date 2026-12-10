@@ -41,6 +41,22 @@ class JobMatch:
     reasons: list[str]
 
 
+@dataclass(frozen=True)
+class JobExclusion:
+    """A job excluded by an explicit deterministic fresher-fit gate."""
+
+    job: JobPosting
+    reasons: list[str]
+
+
+@dataclass(frozen=True)
+class JobMatchReport:
+    """All considered active jobs split into matches and rule-based exclusions."""
+
+    matches: list[JobMatch]
+    excluded_jobs: list[JobExclusion]
+
+
 def _contains_phrase(text: str, phrase: str) -> bool:
     """Match a phrase without accidentally matching inside a larger word."""
     escaped = re.escape(phrase.strip())
@@ -99,7 +115,7 @@ def get_candidate_job_matches(
     candidate_id: UUID,
     *,
     limit: int = 20,
-) -> list[JobMatch] | None:
+) -> JobMatchReport | None:
     """Rank fresher-suitable active jobs using profile evidence.
 
     Jobs explicitly requiring more than two years of experience or carrying a
@@ -134,8 +150,18 @@ def get_candidate_job_matches(
     preferred_modes = {value.casefold() for value in candidate.preferred_work_modes}
 
     matches: list[JobMatch] = []
+    excluded_jobs: list[JobExclusion] = []
     for job in jobs:
-        if _is_senior_title(job.title) or _exceeds_fresher_experience(job):
+        exclusion_reasons = []
+        if _is_senior_title(job.title):
+            exclusion_reasons.append("Title indicates a senior or leadership role")
+        if _exceeds_fresher_experience(job):
+            exclusion_reasons.append(
+                f"Minimum experience exceeds {MAX_FRESHER_EXPERIENCE_YEARS} years "
+                f"({_experience_reason(job)})"
+            )
+        if exclusion_reasons:
+            excluded_jobs.append(JobExclusion(job=job, reasons=exclusion_reasons))
             continue
 
         title = job.title.casefold()
@@ -182,11 +208,9 @@ def get_candidate_job_matches(
             reasons.append(f"Work mode does not match saved preferences: {job.work_mode}")
         else:
             reasons.append("Work mode not stated")
-        if not reasons:
-            reasons.append("No direct profile match found; review the job manually.")
-
         score = role_score + skill_score + location_score
         if score < MIN_MATCH_SCORE:
+            # Low-score active roles remain available in the Discover jobs feed.
             continue
         matches.append(
             JobMatch(
@@ -205,4 +229,4 @@ def get_candidate_job_matches(
             -item.job.first_seen_at.timestamp(),
         )
     )
-    return matches[:limit]
+    return JobMatchReport(matches=matches[:limit], excluded_jobs=excluded_jobs)
