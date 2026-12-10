@@ -66,3 +66,24 @@ def test_provider_non_200_is_not_verified():
     result = verify_board_reference("greenhouse", "missing", client=Client())
     assert result.verified is False
     assert result.http_status == 404
+
+
+def test_careers_page_redirects_are_not_followed():
+    class Client:
+        def get(self, url, **kwargs):
+            assert kwargs.get("follow_redirects") is False
+            return httpx.Response(302, headers={"Location": "http://127.0.0.1/admin"}, request=httpx.Request("GET", url))
+
+    with pytest.raises(httpx.HTTPStatusError):
+        discover_board_references("https://acme.example/careers", client=Client())
+
+
+def test_provider_api_redirect_is_not_treated_as_verification():
+    class Client:
+        def get(self, url, **kwargs):
+            assert kwargs.get("follow_redirects") is False
+            return httpx.Response(302, headers={"Location": "https://attacker.example/"}, request=httpx.Request("GET", url))
+
+    result = verify_board_reference("greenhouse", "acme", client=Client())
+    assert result.verified is False
+    assert result.http_status == 302
