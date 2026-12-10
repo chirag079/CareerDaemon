@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from ipaddress import ip_address
 from urllib.parse import urlparse
 
 import httpx
@@ -42,6 +43,12 @@ def _safe_public_url(value: str) -> str:
         raise ValueError("Local and private network URLs are not accepted.")
     if host.endswith(".local") or host.endswith(".internal"):
         raise ValueError("Local and private network URLs are not accepted.")
+    try:
+        address = ip_address(host)
+    except ValueError:
+        address = None
+    if address is not None and not address.is_global:
+        raise ValueError("Careers page must resolve to a public address.")
     return value
 
 
@@ -62,9 +69,17 @@ def discover_board_references(
         response = http.get(url)
         response.raise_for_status()
         html = response.text[:2_000_000]
-        final_host = urlparse(str(response.url)).hostname or ""
-        if final_host.casefold() != (urlparse(url).hostname or "").casefold():
+        final_url = urlparse(str(response.url))
+        final_host = (final_url.hostname or "").casefold()
+        original_host = (urlparse(url).hostname or "").casefold()
+        if final_host != original_host:
             raise ValueError("Careers page redirected to a different host; refusing inspection.")
+        try:
+            resolved = ip_address(final_host)
+        except ValueError:
+            resolved = None
+        if resolved is not None and not resolved.is_global:
+            raise ValueError("Careers page resolved to a non-public address.")
     finally:
         if owns_client:
             http.close()
@@ -113,7 +128,7 @@ def verify_board_reference(
         "ashby": f"https://api.ashbyhq.com/posting-api/job-board/{board_id}",
     }
     try:
-        response = http.get(urls[provider])
+        response = http.get(urls[provider], follow_redirects=False)
         status = response.status_code
         if status != 200:
             return BoardVerification(False, status, None, "Provider did not confirm this board.")
