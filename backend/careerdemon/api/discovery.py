@@ -20,15 +20,15 @@ from careerdemon.schemas.discovery import (
 from careerdemon.services.ashby import fetch_ashby_jobs
 from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.ats_extended import (
+    fetch_arbeitnow_jobs,
     fetch_breezy_jobs,
     fetch_personio_jobs,
     fetch_recruitee_jobs,
+    fetch_remotive_jobs,
+    fetch_remoteok_jobs,
     fetch_smartrecruiters_jobs,
     fetch_teamtailor_jobs,
     fetch_workable_jobs,
-    fetch_arbeitnow_jobs,
-    fetch_remotive_jobs,
-    fetch_remoteok_jobs,
 )
 from careerdemon.services.jobs import ingest_job
 from careerdemon.services.verification import verify_job_url
