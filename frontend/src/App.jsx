@@ -348,7 +348,7 @@ function SourceRegistry({sources,setSources,form,setForm,syncResult,setSyncResul
           <div className="field full"><label>CAREERS PAGE <small>Optional</small></label><input type="url" value={form.careers_url} onChange={e=>setForm({...form,careers_url:e.target.value})} placeholder="https://example.com/careers"/></div>
           <div className="field full"><button className="primary-button" type="submit" disabled={busy||!form.company_name.trim()||!form.board_id.trim()}><Plus size={16}/> Register source</button></div>
         </form>
-        <div className="source-provider-help"><b>Where do I find the board ID?</b><p>Greenhouse and Lever identifiers are commonly visible in their public hosted job-board URL. Ashby uses the public job board identifier in its hosted jobs URL. Register only boards you are authorized to access.</p></div>
+        <div className="source-provider-help"><b>Where do I find the board ID?</b><p>ATS board IDs are visible in the company’s public hosted careers URL. For global feeds Remotive, Arbeitnow and Remote OK, use board ID “all”. Register only public sources.</p></div>
       </section>
       <section className="panel"><div className="panel-heading"><div><h3>Registered companies</h3><p>{sources.length} sources · {enabledCount} enabled</p></div><button className="text-button" onClick={()=>execute(async()=>setSources(await get("/api/v1/discovery-sources")),"Sources refreshed")} disabled={busy}><RefreshCw size={14}/> Refresh</button></div>
         {sources.length ? <div className="source-list">{sources.map(source=><article className="source-card" key={source.id}>
