@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from ipaddress import ip_address
 from urllib.parse import urlparse
@@ -116,6 +117,8 @@ def discover_board_references(
                 "breezy": f"https://{board_id}.breezy.hr",
             }
             board_url = board_hosts[provider]
+            if provider == "personio" and ".jobs.personio.com" in raw_url.casefold():
+                board_url = f"https://{board_id}.jobs.personio.com"
             references[(provider, board_id.casefold())] = BoardReference(
                 provider=provider,
                 board_id=board_id,
@@ -154,12 +157,15 @@ def verify_board_reference(
     }
     try:
         response = http.get(urls[provider], follow_redirects=False)
+        if provider == "personio" and response.status_code in {404, 410}:
+            response = http.get(
+                f"https://{board_id}.jobs.personio.com/xml?language=en",
+                follow_redirects=False,
+            )
         status = response.status_code
         if status != 200:
             return BoardVerification(False, status, None, "Provider did not confirm this board.")
         if provider in {"personio", "teamtailor"}:
-            import xml.etree.ElementTree as ET
-
             root = ET.fromstring(response.text)
             rows = root.findall(".//position") if provider == "personio" else root.findall(".//item")
             valid = root.tag.casefold() in {"workzag", "workzag-jobs", "positions", "rss", "feed"} or bool(rows)
@@ -192,7 +198,7 @@ def verify_board_reference(
                 else "Provider response shape was unexpected."
             ),
         )
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError, ET.ParseError):
         return BoardVerification(
             False, None, None, "Could not verify this board with its provider API."
         )
