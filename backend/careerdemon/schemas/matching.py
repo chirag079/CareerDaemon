@@ -16,15 +16,6 @@ class JobMatchRead(BaseModel):
     match_explanation: str
 
 
-class JobMatchListRead(BaseModel):
-    """Candidate matching response with scoring methodology."""
-
-    candidate_id: str
-    scoring_method: str
-    matches: list[JobMatchRead]
-    excluded_jobs: list["JobExclusionRead"]
-
-
 class JobExclusionRead(BaseModel):
     """An active job excluded by a deterministic fresher-fit gate."""
 
@@ -33,3 +24,12 @@ class JobExclusionRead(BaseModel):
     title: str
     canonical_url: str
     exclusion_reasons: list[str]
+
+
+class JobMatchListRead(BaseModel):
+    """Candidate matching response with scoring methodology."""
+
+    candidate_id: str
+    scoring_method: str
+    matches: list[JobMatchRead]
+    excluded_jobs: list[JobExclusionRead]
