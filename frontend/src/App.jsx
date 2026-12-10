@@ -3,7 +3,7 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, BriefcaseBusiness, Check, CheckCircle2,
   ChevronDown, ChevronRight, CircleHelp, Clock3, Command, ExternalLink, FileCheck2,
   FileText, Filter, Gauge, LayoutDashboard, LoaderCircle, LogOut, Menu, Plus,
-  Search, Send, Settings2, ShieldCheck, Sparkles, Target, UserRound, X
+  Search, Send, Settings2, ShieldCheck, Sparkles, Target, UserRound, X, RadioTower, RefreshCw, Trash2
 } from "lucide-react";
 import { get, patch, post } from "./api";
 
@@ -12,7 +12,8 @@ const NAV = [
   { id: "discover", label: "Discover jobs", icon: Search },
   { id: "applications", label: "Applications", icon: BriefcaseBusiness },
   { id: "approvals", label: "Approval centre", icon: FileCheck2 },
-  { id: "profile", label: "My profile", icon: UserRound }
+  { id: "profile", label: "My profile", icon: UserRound },
+  { id: "sources", label: "Source registry", icon: RadioTower }
 ];
 const STATUSES = ["saved", "applied", "interview", "offer", "rejected", "withdrawn"];
 const initialFilters = { keyword: "", country: "", work_mode: "", role: "" };
@@ -42,8 +43,13 @@ function App() {
   const [draftAnswer, setDraftAnswer] = useState(null);
   const [draftMessage, setDraftMessage] = useState(null);
   const [providers, setProviders] = useState(null);
+  const [discoverySources, setDiscoverySources] = useState([]);
+  const [sourceForm, setSourceForm] = useState({ provider: "greenhouse", company_name: "", board_id: "", country: "India", company_website_url: "", careers_url: "" });
+  const [sourceBusyId, setSourceBusyId] = useState(null);
+  const [sourceSyncResult, setSourceSyncResult] = useState(null);
 
   const candidateId = candidate?.id;
+  const refreshSources = useCallback(async () => setDiscoverySources(await get("/api/v1/discovery-sources")), []);
   const refresh = useCallback(async (id = candidateId) => {
     if (!id) return;
     const [profile, jobRows, appRows, matchData] = await Promise.all([
@@ -71,12 +77,13 @@ function App() {
         setCandidate(profile); setProfileForm(profile); setJobs(jobRows);
         setApplications(appRows); setMatches(matchData.matches || []);
         try { setProviders(await get("/api/v1/system/providers")); } catch { setProviders(null); }
+        try { await refreshSources(); } catch { setDiscoverySources([]); }
         setNotice(health.status === "ok" ? "Local API connected" : "API connection needs attention");
       } catch (e) { if (active) setError(`${e.message}. Start the FastAPI backend and check that it is listening on 127.0.0.1:8000.`); }
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
-  }, []);
+  }, [refreshSources]);
 
   const run = async (fn, success) => {
     setBusy(true); setError(""); setNotice("");
@@ -189,6 +196,7 @@ function App() {
         {candidate && section === "applications" && <Applications apps={applications} onStatus={updateStatus} onSelect={setSelectedApplication} busy={busy}/>}
         {candidate && section === "approvals" && <Approvals materials={materials} pending={pendingMaterials} onAnswer={a => { setSelectedApplication(a); setDraftQuestion(""); }} onMessage={generateMessage} onGenerateAnswer={generateAnswer} onApprove={approveMaterial} draftQuestion={draftQuestion} setDraftQuestion={setDraftQuestion} draftAnswer={draftAnswer} draftMessage={draftMessage} busy={busy}/>}
         {candidate && section === "profile" && <Profile candidate={candidate} editing={editingProfile} setEditing={setEditingProfile} form={profileForm} setForm={setProfileForm} onSave={saveProfile} busy={busy}/>}
+        {candidate && section === "sources" && <SourceRegistry sources={discoverySources} setSources={setDiscoverySources} form={sourceForm} setForm={setSourceForm} syncResult={sourceSyncResult} setSyncResult={setSourceSyncResult} busy={busy} setBusy={setBusy} sourceBusyId={sourceBusyId} setSourceBusyId={setSourceBusyId} setError={setError} setNotice={setNotice}/>}
       </div>
     </main>
     {showProfile && <div className="modal-backdrop"><form className="modal profile-modal" onSubmit={saveProfile}><div className="modal-heading"><div><span className="eyebrow">LET'S GET STARTED</span><h2>Your candidate profile</h2><p>This is the source of truth for evidence-grounded AI drafts.</p></div><button type="button" className="icon-button" onClick={() => setShowProfile(false)}><X size={18}/></button></div><ProfileFields form={profileForm} setForm={setProfileForm}/><div className="modal-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? "Saving…" : "Save profile"} <ArrowUpRight size={16}/></button></div></form></div>}
@@ -251,5 +259,79 @@ function Approvals({materials,pending,onAnswer,onMessage,onGenerateAnswer,onAppr
 function Profile({candidate,editing,setEditing,form,setForm,onSave,busy}) { return <><div className="page-heading"><div><span className="eyebrow">YOUR SOURCE OF TRUTH</span><h1>Candidate profile.</h1><p>Keep your skills and preferences current so matching stays relevant.</p></div><button className="primary-button" onClick={()=>setEditing(!editing)}>{editing?"Cancel":"Edit profile"} <Settings2 size={16}/></button></div><form className="profile-layout" onSubmit={onSave}><section className="panel profile-main"><div className="profile-identity"><div className="profile-avatar">{initials(candidate.full_name)}</div><div><h2>{candidate.full_name}</h2><p>{candidate.headline || "Add a professional headline"}</p><span><span className="pulse-dot"/> Profile connected</span></div></div><div className="panel-divider"/>{editing?<ProfileFields form={form} setForm={setForm}/>:<div className="profile-read"><div><label>EMAIL</label><p>{candidate.email || "Not added"}</p></div><div><label>PROFILE SUMMARY</label><p>{candidate.profile_summary || "No summary yet."}</p></div><div><label>TARGET ROLES</label><div className="chip-list">{(candidate.target_roles||[]).map(x=><span key={x}>{x}</span>)}</div></div><div><label>PREFERRED LOCATIONS</label><div className="chip-list">{(candidate.preferred_countries||[]).map(x=><span key={x}>{x}</span>)}</div></div><div><label>WORK MODES</label><div className="chip-list">{(candidate.preferred_work_modes||[]).map(x=><span key={x}>{x}</span>)}</div></div><div><label>SKILLS</label><div className="chip-list">{(candidate.skills||[]).map(x=><span key={x.name}>{x.name}</span>)}</div></div></div>}{editing&&<div className="form-actions"><button type="submit" className="primary-button" disabled={busy}>{busy?"Saving…":"Save changes"} <Check size={16}/></button></div>}</section><section className="panel profile-side"><div className="panel-heading"><div><h3>Profile completeness</h3><p>Evidence quality starts here</p></div><Gauge size={18}/></div><div className="completeness"><div className="completeness-ring"><b>{Math.round([candidate.full_name,candidate.email,candidate.headline,candidate.profile_summary,candidate.master_resume_text,candidate.skills?.length].filter(Boolean).length/6*100)}%</b></div></div><div className="completeness-list">{[["Basic details",!!candidate.full_name&&!!candidate.email],["Professional headline",!!candidate.headline],["Profile summary",!!candidate.profile_summary],["Master resume",!!candidate.master_resume_text],["Skills",!!candidate.skills?.length]].map(([t,ok])=><div key={t}><span>{t}</span>{ok?<CheckCircle2 size={15} className="check-green"/>:<span className="todo-dot"/>}</div>)}</div><p className="profile-side-note"><ShieldCheck size={14}/> AI-generated claims are checked against the facts you provide.</p></section></form></>; }
 
 function ProfileFields({form,setForm}) { const update=(k,v)=>setForm({...form,[k]:v}); return <div className="form-grid"><div className="field"><label>FULL NAME</label><input required value={form.full_name||""} onChange={e=>update("full_name",e.target.value)} placeholder="Your name"/></div><div className="field"><label>EMAIL</label><input type="email" value={form.email||""} onChange={e=>update("email",e.target.value)} placeholder="you@example.com"/></div><div className="field full"><label>PROFESSIONAL HEADLINE</label><input value={form.headline||""} onChange={e=>update("headline",e.target.value)} placeholder="e.g. Applied AI Engineer · Python · Product-minded"/></div><div className="field full"><label>PROFILE SUMMARY</label><textarea value={form.profile_summary||""} onChange={e=>update("profile_summary",e.target.value)} placeholder="Summarise your experience, strengths and what you're looking for…"/></div><div className="field full"><label>TARGET ROLES <small>Comma separated</small></label><input value={form.target_roles_text??(form.target_roles||[]).join(", ")} onChange={e=>update("target_roles_text",e.target.value)} placeholder="Applied AI Engineer, FDE, SDE-1"/></div><div className="field"><label>PREFERRED COUNTRIES</label><input value={form.preferred_countries_text??(form.preferred_countries||[]).join(", ")} onChange={e=>update("preferred_countries_text",e.target.value)} placeholder="India"/></div><div className="field"><label>WORK MODES</label><input value={form.preferred_work_modes_text??(form.preferred_work_modes||[]).join(", ")} onChange={e=>update("preferred_work_modes_text",e.target.value)} placeholder="onsite, hybrid, remote"/></div><div className="field full"><label>MASTER RESUME TEXT <small>Keep the canonical version here; tailored copies are separate.</small></label><textarea className="resume-textarea" value={form.master_resume_text||""} onChange={e=>update("master_resume_text",e.target.value)} placeholder="Paste your master resume text…"/></div></div>; }
+
+
+function SourceRegistry({sources,setSources,form,setForm,syncResult,setSyncResult,busy,setBusy,sourceBusyId,setSourceBusyId,setError,setNotice}) {
+  const enabledCount = sources.filter(source => source.enabled).length;
+  const execute = async (operation, success) => {
+    setBusy(true); setError(""); setNotice("");
+    try { await operation(); if (success) setNotice(success); }
+    catch (error) { setError(error.message || "Source registry operation failed."); }
+    finally { setBusy(false); setSourceBusyId(null); }
+  };
+  const register = event => {
+    event.preventDefault();
+    execute(async () => {
+      const payload = { ...form, company_name: form.company_name.trim(), board_id: form.board_id.trim(), country: form.country.trim() || null,
+        company_website_url: form.company_website_url.trim() || null, careers_url: form.careers_url.trim() || null };
+      await post("/api/v1/discovery-sources", payload);
+      setForm({provider:"greenhouse",company_name:"",board_id:"",country:"India",company_website_url:"",careers_url:""});
+      setSources(await get("/api/v1/discovery-sources"));
+    }, "Discovery source registered");
+  };
+  const toggle = source => {
+    setSourceBusyId(source.id);
+    execute(async () => {
+      await patch("/api/v1/discovery-sources/" + source.id, {enabled:!source.enabled});
+      setSources(await get("/api/v1/discovery-sources"));
+    }, source.enabled ? "Source disabled" : "Source enabled");
+  };
+  const remove = source => {
+    if (!window.confirm("Remove " + source.company_name + " from the source registry? Existing discovered jobs will be kept.")) return;
+    setSourceBusyId(source.id);
+    execute(async () => {
+      await api("/api/v1/discovery-sources/" + source.id,{method:"DELETE"});
+      setSources(await get("/api/v1/discovery-sources"));
+    }, "Source removed; discovered jobs were kept");
+  };
+  const sync = () => execute(async () => {
+    const result = await post("/api/v1/discovery-sources/sync",{});
+    setSyncResult(result);
+    setSources(await get("/api/v1/discovery-sources"));
+  }, "Enabled discovery sources synced");
+  return <>
+    <div className="page-heading"><div><span className="eyebrow">JOB DATA PIPELINE</span><h1>Source registry.</h1><p>Register public ATS boards, control which ones sync, and inspect per-company results.</p></div><button className="primary-button" onClick={sync} disabled={busy||enabledCount===0}><RefreshCw size={16}/> {busy?"Working…":"Sync enabled sources"}</button></div>
+    <div className="stats-grid source-stats">
+      <Stat icon={RadioTower} label="Registered boards" value={sources.length} note="Saved company career sources" tone="violet"/>
+      <Stat icon={CheckCircle2} label="Enabled boards" value={enabledCount} note="Included in the next sync" tone="green"/>
+      <Stat icon={Activity} label="New jobs in last sync" value={syncResult?.created ?? "—"} note="New job records" tone="blue"/>
+      <Stat icon={RefreshCw} label="Source failures" value={syncResult?.failed_sources ?? "—"} note="Failures isolated per source" tone="amber"/>
+    </div>
+    <div className="content-grid source-layout">
+      <section className="panel"><div className="panel-heading"><div><h3>Register a company board</h3><p>Use its public ATS board identifier, not a URL.</p></div><Plus size={18} className="muted-icon"/></div>
+        <form className="form-grid source-form" onSubmit={register}>
+          <div className="field"><label>ATS PROVIDER</label><select value={form.provider} onChange={e=>setForm({...form,provider:e.target.value})}><option value="greenhouse">Greenhouse</option><option value="lever">Lever</option><option value="ashby">Ashby</option></select></div>
+          <div className="field"><label>COUNTRY</label><input value={form.country} onChange={e=>setForm({...form,country:e.target.value})} placeholder="India"/></div>
+          <div className="field"><label>COMPANY NAME</label><input required maxLength={240} value={form.company_name} onChange={e=>setForm({...form,company_name:e.target.value})} placeholder="Example Labs"/></div>
+          <div className="field"><label>BOARD ID / SLUG</label><input required maxLength={180} value={form.board_id} onChange={e=>setForm({...form,board_id:e.target.value})} placeholder="examplelabs"/></div>
+          <div className="field full"><label>COMPANY WEBSITE <small>Optional</small></label><input type="url" value={form.company_website_url} onChange={e=>setForm({...form,company_website_url:e.target.value})} placeholder="https://example.com"/></div>
+          <div className="field full"><label>CAREERS PAGE <small>Optional</small></label><input type="url" value={form.careers_url} onChange={e=>setForm({...form,careers_url:e.target.value})} placeholder="https://example.com/careers"/></div>
+          <div className="field full"><button className="primary-button" type="submit" disabled={busy||!form.company_name.trim()||!form.board_id.trim()}><Plus size={16}/> Register source</button></div>
+        </form>
+        <div className="source-provider-help"><b>Where do I find the board ID?</b><p>Greenhouse and Lever identifiers are commonly visible in their public hosted job-board URL. Ashby uses the public job board identifier in its hosted jobs URL. Register only boards you are authorized to access.</p></div>
+      </section>
+      <section className="panel"><div className="panel-heading"><div><h3>Registered companies</h3><p>{sources.length} sources · {enabledCount} enabled</p></div><button className="text-button" onClick={()=>execute(async()=>setSources(await get("/api/v1/discovery-sources")),"Sources refreshed")} disabled={busy}><RefreshCw size={14}/> Refresh</button></div>
+        {sources.length ? <div className="source-list">{sources.map(source=><article className="source-card" key={source.id}>
+          <div className="source-logo">{source.company_name.slice(0,1).toUpperCase()}</div><div className="source-main"><div className="source-title"><b>{source.company_name}</b><span className={source.enabled?"source-enabled":"source-disabled"}>{source.enabled?"Enabled":"Disabled"}</span></div><p>{source.provider} · {source.board_id}{source.country?" · "+source.country:""}</p><small>{source.last_synced_at?"Last sync "+new Date(source.last_synced_at).toLocaleString():"Not synced yet"}{source.last_sync_error?" · Last error: "+source.last_sync_error:""}</small></div>
+          <div className="source-actions"><button className="secondary-button" disabled={busy} onClick={()=>toggle(source)}>{source.enabled?"Disable":"Enable"}</button><button className="icon-button" title="Remove source" disabled={busy} onClick={()=>remove(source)}><Trash2 size={16}/></button></div>
+        </article>)}</div> : <Empty text="No boards registered. Add a Greenhouse, Lever or Ashby source to begin."/>}
+      </section>
+    </div>
+    {syncResult && <section className="panel source-results"><div className="panel-heading"><div><h3>Latest sync report</h3><p>{syncResult.fetched} fetched · {syncResult.created} created · {syncResult.updated} updated · {syncResult.failed_sources} failed</p></div><CheckCircle2 size={18} className="muted-icon"/></div>
+      {syncResult.sources?.length ? <div className="source-result-list">{syncResult.sources.map((item,index)=><div className="source-result" key={item.company_name+"-"+index}><div><b>{item.company_name}</b><small>{item.provider}</small></div><span>{item.error || item.fetched+" fetched · "+item.created+" new · "+item.updated+" updated"}</span></div>)}</div> : <Empty text="No enabled sources were available for sync."/>}
+    </section>}
+    <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Public source registry.</b> Uses the public Greenhouse, Lever and Ashby board interfaces supported by the backend. It does not crawl login-protected portals or guess board IDs.</p></div>
+  </>;
+}
 
 export default App;
