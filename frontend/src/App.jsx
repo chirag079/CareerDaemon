@@ -13,7 +13,8 @@ const NAV = [
   { id: "applications", label: "Applications", icon: BriefcaseBusiness },
   { id: "approvals", label: "Approval centre", icon: FileCheck2 },
   { id: "profile", label: "My profile", icon: UserRound },
-  { id: "sources", label: "Source registry", icon: RadioTower }
+  { id: "sources", label: "Source registry", icon: RadioTower },
+  { id: "discover-sources", label: "Find company boards", icon: Search }
 ];
 const STATUSES = ["saved", "applied", "interview", "offer", "rejected", "withdrawn"];
 const initialFilters = { keyword: "", country: "", work_mode: "", role: "" };
@@ -47,6 +48,9 @@ function App() {
   const [sourceForm, setSourceForm] = useState({ provider: "greenhouse", company_name: "", board_id: "", country: "India", company_website_url: "", careers_url: "" });
   const [sourceBusyId, setSourceBusyId] = useState(null);
   const [sourceSyncResult, setSourceSyncResult] = useState(null);
+  const [boardCandidates, setBoardCandidates] = useState([]);
+  const [boardDiscoveryForm, setBoardDiscoveryForm] = useState({company_name:"",careers_url:"",company_website_url:"",country:"India"});
+  const [boardDiscoveryBusy, setBoardDiscoveryBusy] = useState(false);
 
   const candidateId = candidate?.id;
   const refreshSources = useCallback(async () => setDiscoverySources(await get("/api/v1/discovery-sources")), []);
@@ -78,6 +82,7 @@ function App() {
         setApplications(appRows); setMatches(matchData.matches || []);
         try { setProviders(await get("/api/v1/system/providers")); } catch { setProviders(null); }
         try { await refreshSources(); } catch { setDiscoverySources([]); }
+        try { setBoardCandidates(await get("/api/v1/board-discovery")); } catch { setBoardCandidates([]); }
         setNotice(health.status === "ok" ? "Local API connected" : "API connection needs attention");
       } catch (e) { if (active) setError(`${e.message}. Start the FastAPI backend and check that it is listening on 127.0.0.1:8000.`); }
       finally { if (active) setLoading(false); }
@@ -197,6 +202,7 @@ function App() {
         {candidate && section === "approvals" && <Approvals materials={materials} pending={pendingMaterials} onAnswer={a => { setSelectedApplication(a); setDraftQuestion(""); }} onMessage={generateMessage} onGenerateAnswer={generateAnswer} onApprove={approveMaterial} draftQuestion={draftQuestion} setDraftQuestion={setDraftQuestion} draftAnswer={draftAnswer} draftMessage={draftMessage} busy={busy}/>}
         {candidate && section === "profile" && <Profile candidate={candidate} editing={editingProfile} setEditing={setEditingProfile} form={profileForm} setForm={setProfileForm} onSave={saveProfile} busy={busy}/>}
         {candidate && section === "sources" && <SourceRegistry sources={discoverySources} setSources={setDiscoverySources} form={sourceForm} setForm={setSourceForm} syncResult={sourceSyncResult} setSyncResult={setSourceSyncResult} busy={busy} setBusy={setBusy} sourceBusyId={sourceBusyId} setSourceBusyId={setSourceBusyId} setError={setError} setNotice={setNotice}/>}
+        {candidate && section === "discover-sources" && <BoardDiscoveryWorkspace form={boardDiscoveryForm} setForm={setBoardDiscoveryForm} candidates={boardCandidates} setCandidates={setBoardCandidates} sources={discoverySources} setSources={setDiscoverySources} busy={boardDiscoveryBusy} setBusy={setBoardDiscoveryBusy} setError={setError} setNotice={setNotice}/>}
       </div>
     </main>
     {showProfile && <div className="modal-backdrop"><form className="modal profile-modal" onSubmit={saveProfile}><div className="modal-heading"><div><span className="eyebrow">LET'S GET STARTED</span><h2>Your candidate profile</h2><p>This is the source of truth for evidence-grounded AI drafts.</p></div><button type="button" className="icon-button" onClick={() => setShowProfile(false)}><X size={18}/></button></div><ProfileFields form={profileForm} setForm={setProfileForm}/><div className="modal-actions"><button type="submit" className="primary-button" disabled={busy}>{busy ? "Saving…" : "Save profile"} <ArrowUpRight size={16}/></button></div></form></div>}
@@ -334,6 +340,58 @@ function SourceRegistry({sources,setSources,form,setForm,syncResult,setSyncResul
       {syncResult.sources?.length ? <div className="source-result-list">{syncResult.sources.map((item,index)=><div className="source-result" key={item.company_name+"-"+index}><div><b>{item.company_name}</b><small>{item.provider}</small></div><span>{item.error || item.fetched+" fetched · "+item.created+" new · "+item.updated+" updated"}</span></div>)}</div> : <Empty text="No enabled sources were available for sync."/>}
     </section>}
     <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Public source registry.</b> Uses the public Greenhouse, Lever and Ashby board interfaces supported by the backend. It does not crawl login-protected portals or guess board IDs.</p></div>
+  </>;
+}
+
+
+function BoardDiscoveryWorkspace({form,setForm,candidates,setCandidates,sources,setSources,busy,setBusy,setError,setNotice}) {
+  const [results, setResults] = useState([]);
+  const [filter, setFilter] = useState("pending");
+  const visible = candidates.filter(item => filter === "all" || item.status === filter);
+  const inspect = async event => {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice(""); setResults([]);
+    try {
+      const discovered = await post("/api/v1/board-discovery", {
+        company_name: form.company_name.trim(),
+        careers_url: form.careers_url.trim(),
+        company_website_url: form.company_website_url.trim() || null,
+        country: form.country.trim() || null
+      });
+      const saved = await get("/api/v1/board-discovery");
+      setCandidates(saved); setResults(discovered);
+      setNotice(discovered.length ? "Company page inspected; candidates were checked with their provider APIs." : "No supported ATS board links were found on this careers page.");
+    } catch (error) { setError(error.message || "Could not inspect careers page."); }
+    finally { setBusy(false); }
+  };
+  const action = async (candidate, operation) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const updated = await post("/api/v1/board-discovery/" + candidate.id + "/" + operation, {});
+      setCandidates(await get("/api/v1/board-discovery"));
+      if (operation === "add") setSources(await get("/api/v1/discovery-sources"));
+      setNotice(operation === "add" ? "Verified board added to your source registry." : "Board candidate dismissed.");
+      return updated;
+    } catch (error) { setError(error.message || "Board review action failed."); }
+    finally { setBusy(false); }
+  };
+  return <>
+    <div className="page-heading"><div><span className="eyebrow">COMPANY INTELLIGENCE</span><h1>Find company boards.</h1><p>Inspect a public careers page for explicit ATS links, then verify candidates with the provider's public API.</p></div><div className="result-count">{candidates.length} <span>candidates</span></div></div>
+    <section className="panel board-discovery-form"><div className="panel-heading"><div><h3>Inspect a company careers page</h3><p>Use the official careers page URL. No board ID is guessed.</p></div><Search size={18} className="muted-icon"/></div>
+      <form className="form-grid" onSubmit={inspect}>
+        <div className="field"><label>COMPANY NAME</label><input required maxLength={240} value={form.company_name} onChange={e=>setForm({...form,company_name:e.target.value})} placeholder="Example Labs"/></div>
+        <div className="field"><label>COUNTRY</label><input value={form.country} onChange={e=>setForm({...form,country:e.target.value})} placeholder="India"/></div>
+        <div className="field full"><label>PUBLIC CAREERS PAGE URL</label><input required type="url" value={form.careers_url} onChange={e=>setForm({...form,careers_url:e.target.value})} placeholder="https://example.com/careers"/></div>
+        <div className="field full"><label>COMPANY WEBSITE <small>Optional</small></label><input type="url" value={form.company_website_url} onChange={e=>setForm({...form,company_website_url:e.target.value})} placeholder="https://example.com"/></div>
+        <div className="field full"><button className="primary-button" type="submit" disabled={busy||!form.company_name.trim()||!form.careers_url.trim()}>{busy?"Inspecting…": "Inspect and verify boards"} <RefreshCw size={15}/></button></div>
+      </form>
+    </section>
+    {results.length>0 && <section className="panel source-results"><div className="panel-heading"><div><h3>Results from this inspection</h3><p>{results.length} candidate reference(s)</p></div></div>{results.map(item=><div className="discovery-evidence" key={item.id}><b>{item.company_name} · {item.provider}</b><span>{item.board_url}</span><small>Evidence: {item.evidence_excerpt}</small></div>)}</section>}
+    <section className="panel board-candidates-panel"><div className="panel-heading"><div><h3>Review discovered boards</h3><p>Only provider-verified candidates can be added to the sync registry.</p></div><select aria-label="Candidate status filter" value={filter} onChange={e=>setFilter(e.target.value)}><option value="pending">Pending review</option><option value="added">Added</option><option value="dismissed">Dismissed</option><option value="all">All candidates</option></select></div>
+      {visible.length ? <div className="source-list">{visible.map(item=><article className="board-candidate" key={item.id}><div className="source-logo">{item.provider.slice(0,1).toUpperCase()}</div><div className="source-main"><div className="source-title"><b>{item.company_name}</b><span className={item.verified?"source-enabled":"source-disabled"}>{item.verified?"Provider verified":"Unverified"}</span><span className="source-disabled">{item.status}</span></div><p>{item.provider} · {item.board_id} · {item.country || "Country unspecified"}</p><a href={item.board_url} target="_blank" rel="noreferrer">{item.board_url} <ExternalLink size={12}/></a><small>Careers page: {item.careers_url}</small><small>Evidence: {item.evidence_excerpt}</small><small>{item.verification_note}{item.discovered_job_count===null?"":" · "+item.discovered_job_count+" published jobs"}</small></div>
+        {item.status==="pending" && <div className="source-actions"><button className="primary-button" disabled={busy||!item.verified} onClick={()=>action(item,"add")}>Add to registry</button><button className="secondary-button" disabled={busy} onClick={()=>action(item,"dismiss")}>Dismiss</button></div>}</article>)}</div> : <Empty text="No candidates in this view. Inspect a public careers page to discover explicit ATS board links."/>}
+    </section>
+    <div className="bottom-tip"><div className="tip-icon"><ShieldCheck size={17}/></div><p><b>Evidence before registration.</b> CareerDaemon stores the source page and matched ATS reference, then asks the provider's public API to confirm it. Unverified candidates cannot be promoted automatically.</p></div>
   </>;
 }
 
