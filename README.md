@@ -285,3 +285,16 @@ pytest -q frontend/e2e
 ```
 
 The test uses a local mock API and does not contact external job boards, model providers, or submit/send application materials. GitHub Actions runs this browser test and the production frontend build on relevant frontend changes.
+
+
+## Phase 16: dashboard-managed ATS source registry
+
+The Source registry workspace exposes the saved public ATS board registry in the React dashboard.
+
+- Register Greenhouse, Lever and Ashby boards using the provider, company name, board slug, country, and optional company/careers URLs.
+- View enabled state, last sync timestamp and last recorded source error.
+- Enable or disable a board, remove a registry entry without deleting jobs already discovered, and sync all enabled boards.
+- Inspect per-source fetched/created/updated counts and isolated errors from the latest sync.
+- New browser regression coverage exercises registration, enable/disable, sync reporting and deletion against a deterministic mock API.
+
+Board IDs are not guessed or discovered automatically in this phase. Obtain identifiers from the company's public ATS board URL and verify the URL before registering. The dashboard only calls the existing public Greenhouse, Lever and Ashby adapters; it does not scrape login-gated pages or send applications/messages.
