@@ -188,7 +188,11 @@ def test_discover_save_track_and_review_application_history() -> None:
                 log("Opening job discovery.")
                 page.get_by_role("button", name="Discover jobs").click()
                 expect(page.get_by_role("heading", name="Find your next role.")).to_be_visible()
-                expect(page.get_by_text("Applied AI Engineer", exact=True)).to_be_visible()
+                expect(
+                    page.locator(".job-card").get_by_role(
+                        "heading", name="Applied AI Engineer"
+                    )
+                ).to_be_visible()
 
                 log("Saving discovered job.")
                 page.get_by_role("button", name="Track job").click()
