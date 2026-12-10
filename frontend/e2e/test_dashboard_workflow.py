@@ -709,12 +709,17 @@ def test_linkedin_jobs_posts_and_manual_portal_capture():
                 page.get_by_placeholder("https://www.linkedin.com/jobs/view/...").fill(
                     "https://www.linkedin.com/jobs/view/123456"
                 )
+                page.get_by_placeholder("https://careers.example.com/jobs/123/apply").fill(
+                    "https://careers.example.com/jobs/123/apply"
+                )
                 page.get_by_role("button", name="Import into CareerDaemon").click()
                 expect(page.get_by_text("Public job or hiring post added", exact=False)).to_be_visible()
                 assert len(captured) == 1
                 assert captured[0]["source"]["source_type"] == "manual"
                 assert captured[0]["job"]["canonical_url"] == "https://www.linkedin.com/jobs/view/123456"
                 assert captured[0]["job"]["raw_payload"]["captured_manually"] is True
+                assert captured[0]["job"]["raw_payload"]["original_posting_url"] == "https://www.linkedin.com/jobs/view/123456"
+                assert captured[0]["job"]["raw_payload"]["external_application_url"] == "https://careers.example.com/jobs/123/apply"
             finally:
                 browser.close()
     finally:
