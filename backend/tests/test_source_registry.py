@@ -76,8 +76,9 @@ def test_source_registry_sync_isolates_provider_failures(db_session, monkeypatch
         data = response.json()
         assert data["failed_sources"] == 1
         assert len(data["sources"]) == 2
-        assert data["sources"][0]["fetched"] == 0
-        assert data["sources"][1]["error"].startswith("Unexpected error")
+        by_provider = {item["provider"]: item for item in data["sources"]}
+        assert by_provider["breezy"]["fetched"] == 0
+        assert by_provider["workable"]["error"].startswith("Unexpected error")
     finally:
         client.close()
         app.dependency_overrides.pop(get_db, None)
