@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from careerdemon.database.models import Company, JobPosting, JobSource
 from careerdemon.schemas.jobs import JobIngestRequest
+from careerdemon.services.application_destination import normalize_application_url
 
 
 def normalize_company_name(value: str) -> str:
@@ -72,6 +73,17 @@ def ingest_job(session: Session, payload: JobIngestRequest) -> tuple[JobPosting,
     )
     source = _get_or_create_source(session, payload.source)
     job_data = payload.job.model_dump()
+    raw_payload = dict(job_data.get("raw_payload") or {})
+    destination_input = job_data.get("application_url") or raw_payload.get(
+        "external_application_url"
+    )
+    destination = normalize_application_url(destination_input)
+    if destination:
+        raw_payload["external_application_url"] = destination
+    else:
+        raw_payload.pop("external_application_url", None)
+    job_data["application_url"] = destination
+    job_data["raw_payload"] = raw_payload
     job_data["canonical_url"] = normalize_job_url(job_data["canonical_url"])
 
     job = session.scalar(
@@ -86,6 +98,21 @@ def ingest_job(session: Session, payload: JobIngestRequest) -> tuple[JobPosting,
         )
 
     created = job is None
+    if not created and not job_data["application_url"]:
+        # Preserve typed and Phase 20 JSON-only destinations during feed refreshes.
+        existing_raw_payload = dict(job.raw_payload or {})
+        existing_destination = job.application_url or existing_raw_payload.get(
+            "external_application_url"
+        )
+        try:
+            existing_destination = normalize_application_url(existing_destination)
+        except ValueError:
+            existing_destination = None
+        if existing_destination:
+            job_data["application_url"] = existing_destination
+            raw_payload = dict(job_data.get("raw_payload") or {})
+            raw_payload["external_application_url"] = existing_destination
+            job_data["raw_payload"] = raw_payload
     if created:
         job = JobPosting(
             **job_data,
