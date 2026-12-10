@@ -28,7 +28,11 @@ class JobSourceIngestInput(BaseModel):
     """Provenance for a supported public job source."""
 
     name: str = Field(min_length=1, max_length=160)
-    source_type: Literal["greenhouse", "lever", "ashby", "smartrecruiters", "workable", "recruitee", "personio", "teamtailor", "breezy", "company_careers", "manual"]
+    source_type: Literal[
+        "greenhouse", "lever", "ashby", "smartrecruiters", "workable",
+        "recruitee", "personio", "teamtailor", "breezy",
+        "remotive", "arbeitnow", "remoteok", "company_careers", "manual",
+    ]
     base_url: str = Field(min_length=1, max_length=2048)
     terms_url: str | None = Field(default=None, max_length=2048)
     is_enabled: bool = True
