@@ -5,7 +5,7 @@ import {
   FileText, Filter, Gauge, LayoutDashboard, LoaderCircle, LogOut, Menu, Plus,
   Search, Send, Settings2, ShieldCheck, Sparkles, Target, UserRound, X, RadioTower, RefreshCw, Trash2
 } from "lucide-react";
-import { get, patch, post } from "./api";
+import { api, get, patch, post } from "./api";
 
 const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
