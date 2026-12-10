@@ -95,6 +95,9 @@ def _base_url(provider: str, board_id: str) -> str:
         "personio": f"https://{board_id}.jobs.personio.com",
         "teamtailor": f"https://{board_id}.teamtailor.com",
         "breezy": f"https://{board_id}.breezy.hr",
+        "remotive": "https://remotive.com/remote-jobs",
+        "arbeitnow": "https://www.arbeitnow.com",
+        "remoteok": "https://remoteok.com",
     }
     return patterns[provider]
 
