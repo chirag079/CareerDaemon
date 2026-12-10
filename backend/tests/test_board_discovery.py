@@ -1,11 +1,8 @@
 """API tests for evidence-backed public ATS board discovery."""
 
-from __future__ import annotations
-
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
-from careerdemon.database.models import BoardDiscoveryCandidate, DiscoverySource
+from careerdemon.database.models import DiscoverySource
 from careerdemon.database.session import get_db
 from careerdemon.main import app
 from careerdemon.services.board_discovery import BoardReference, BoardVerification
