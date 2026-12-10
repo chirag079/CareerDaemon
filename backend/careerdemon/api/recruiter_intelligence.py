@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from careerdemon.api.discovery import FETCHERS as JOB_FETCHERS
 from careerdemon.database.models import (
     Company,
     DiscoverySource,
@@ -23,16 +24,16 @@ from careerdemon.schemas.recruiter_intelligence import (
     RecruiterContactRead,
     RecruiterExtractionResult,
 )
-from careerdemon.services.ashby import fetch_ashby_jobs
-from careerdemon.services.ats import fetch_greenhouse_jobs, fetch_lever_jobs
 from careerdemon.services.jobs import ingest_job
 from careerdemon.services.recruiter_intelligence import extract_published_recruiter_contacts
 
 router = APIRouter(prefix="/api/v1", tags=["source registry and recruiter intelligence"])
 FETCHERS = {
-    "greenhouse": (fetch_greenhouse_jobs, "board_token"),
-    "lever": (fetch_lever_jobs, "site"),
-    "ashby": (fetch_ashby_jobs, "board_id"),
+    provider: (
+        fetcher,
+        {"greenhouse": "board_token", "lever": "site"}.get(provider, "board_id"),
+    )
+    for provider, fetcher in JOB_FETCHERS.items()
 }
 
 
